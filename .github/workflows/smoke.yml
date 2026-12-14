@@ -17,8 +17,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     env:
-      SMOKE_WEB_URL: ${{ vars.PROD_WEB_URL }}
-      SMOKE_API_URL: ${{ vars.PROD_API_URL }}
+      SMOKE_WEB_URL: ${{ vars.PROD_WEB_URL || 'https://reqgraph-sigma.vercel.app' }}
+      SMOKE_API_URL: ${{ vars.PROD_API_URL || 'https://reqgraph-api.onrender.com' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
