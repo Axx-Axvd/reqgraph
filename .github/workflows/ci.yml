@@ -92,7 +92,7 @@ jobs:
           pnpm -C apps/web e2e:mock
       - name: e2e reports on failure
         if: failure() && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-mock-reports
           path: apps/web/playwright-report
@@ -193,7 +193,7 @@ jobs:
           echo "API after e2e: $health" >> "$GITHUB_STEP_SUMMARY"
       - name: reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-reports
           path: |
