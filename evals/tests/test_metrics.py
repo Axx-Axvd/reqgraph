@@ -311,6 +311,8 @@ async def test_the_harness_scores_a_saved_run(tmp_path: Path) -> None:
     assert result.matched_typical + result.matched_unique == result.matched
     assert result.judge_model.startswith("function/") and result.embedding_model
     assert result.llm_calls > row.llm_calls  # the judge's calls are counted too
+    # T-612: recall after k questions; one question asked, so every k sees the whole interview
+    assert result.recall_k6 == result.recall_k40 == result.recall
     assert pairs and {"run", "hidden_id", "found_id", "judge"} <= set(pairs[0])
     path = tmp_path / "results.csv"
     harness.write_results(results, path)

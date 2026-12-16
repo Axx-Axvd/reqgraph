@@ -1,5 +1,5 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | label | agreement | human | pure``."""
+scenarios | interview | metrics | matrix | budget | label | agreement | human | pure``."""
 
 import asyncio
 import json
@@ -520,6 +520,26 @@ def agreement_cmd(
     (pairs.parent / f"agreement-{pairs.stem.removeprefix('pairs-')}.md").write_text(
         text, encoding="utf-8"
     )
+    typer.echo(text)
+
+
+@app.command("budget")
+def budget_cmd(
+    name: Annotated[str, typer.Argument(help="имя отчёта results-… без .csv в evals/reports")],
+) -> None:
+    """recall после k вопросов (T-612) по уже прогнанной матрице, без новых интервью: оценка по
+    сохранённым диалогам и парам судьи; пишет budget-<имя>.csv и .md рядом с отчётом."""
+    from reqgraph_evals.metrics import budget
+
+    try:
+        rows = budget.estimate(name, reports=REPORTS)
+    except FileNotFoundError as exc:
+        typer.echo(f"нет файла: {exc.filename}", err=True)
+        raise typer.Exit(2) from None
+    stem = name.removeprefix("results-")
+    budget.write(rows, REPORTS / f"budget-{stem}.csv")
+    text = budget.markdown(rows)
+    (REPORTS / f"budget-{stem}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 
 
