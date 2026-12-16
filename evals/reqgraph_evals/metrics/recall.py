@@ -148,6 +148,44 @@ def found_requirements(graph: ArtifactGraph) -> list[Found]:
     return found
 
 
+KS = (6, 12, 20, 30, 40)  # T-612: recall after k questions; 12 is the questionnaire's length
+
+
+def question_of(graph: ArtifactGraph) -> dict[str, int]:
+    """The question a client turn answers: 0 for the brief, n for the answer to the n-th question
+    (turn ids grow in the order the turns were said)."""
+    asked, out = 0, {}
+    turns = (n for n in graph.nodes_of("TURN") if isinstance(n, InterviewTurn))
+    for turn in sorted(turns, key=lambda t: t.id):
+        if turn.role == "agent":
+            asked += 1
+        else:
+            out[turn.id] = asked
+    return out
+
+
+def found_after(graph: ArtifactGraph) -> dict[str, int]:
+    """After which question each requirement could be written: the last client turn it is derived
+    from (T-612). Requirements derived from no client turn are not in the map."""
+    asked = question_of(graph)
+    at: dict[str, int] = {}
+    for e in graph.edges:
+        if e.rel is Rel.DERIVED_FROM and e.dst in asked:
+            at[e.src] = max(at.get(e.src, 0), asked[e.dst])
+    return at
+
+
+def recall_at(matched: Mapping[str, str], at: Mapping[str, int], hidden: int, k: int) -> float:
+    """recall if the interview had stopped after k questions: a hidden requirement counts once
+    every part that matched it comes from the first k answers."""
+    if not hidden:
+        return 0.0
+    count = sum(
+        all(at.get(i.strip(), k + 1) <= k for i in ids.split(",")) for ids in matched.values()
+    )
+    return count / hidden
+
+
 async def recall(
     hidden: Sequence[HiddenRequirement],
     found: Sequence[Found],

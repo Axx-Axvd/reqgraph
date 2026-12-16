@@ -28,12 +28,15 @@ from reqgraph.sim.stakeholder import Character
 from reqgraph_evals import interview, oneshot
 from reqgraph_evals.metrics.quality import quality
 from reqgraph_evals.metrics.recall import (
+    KS,
     Pair,
     Verdict,
     by_group,
+    found_after,
     found_requirements,
     judge_prompt,
     recall,
+    recall_at,
 )
 from reqgraph_evals.scenario import SCENARIOS, load_scenario
 
@@ -118,6 +121,12 @@ class Result:
     hidden: int = 0
     matched: int = 0
     recall_per_10q: float = 0.0
+    # T-612: recall had the interview stopped after k questions (the same k for every method)
+    recall_k6: float | None = None
+    recall_k12: float | None = None
+    recall_k20: float | None = None
+    recall_k30: float | None = None
+    recall_k40: float | None = None
     # T-308: hidden requirements outside the brief by group; empty for an unlabelled reference
     hidden_typical: int | None = None
     hidden_unique: int | None = None
@@ -189,7 +198,12 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
             scenario.hidden.requirements, found_requirements(graph), embed=vectors, judge=judge
         )
         self.collected.pairs += [_pair(ctx.inputs.name, p) for p in result.pairs]
+        at = found_after(graph)
         return {
+            **{
+                f"recall_k{k}": round(recall_at(result.matched, at, result.hidden, k), 4)
+                for k in KS
+            },
             "recall": round(result.recall, 4),
             "recall_partial": round(result.recall_partial, 4),
             "recall_all": round(result.recall_all, 4),
@@ -553,11 +567,44 @@ def methods_markdown(results: Sequence[Result]) -> list[str]:
         )
     if recalls:
         lines += _bars("recall по методам, %", "recall, %", recalls, 100)
+    lines += _by_questions(results, order, label)
     spent = {m: usd for m, usd in money.items() if usd > 0}
     if spent:
         top = max(spent.values())
         lines += _bars("$ по методам", "$", {m: round(v, 4) for m, v in spent.items()}, top)
     return lines
+
+
+def _by_questions(
+    results: Sequence[Result], order: Sequence[str], label: Callable[[Result], str]
+) -> list[str]:
+    """recall after k questions per method (T-612): methods compared at the same number of
+    questions; k beyond a run's own length keeps its final recall."""
+    rows: list[str] = []
+    at12: dict[str, int] = {}
+    for method in order:
+        clean = [r for r in results if label(r) == method and not r.error]
+        values = [[getattr(r, f"recall_k{k}") for r in clean] for k in KS]
+        if not clean or any(v is None for vs in values for v in vs):
+            continue  # runs scored before T-612 have no recall_k*
+        means = [_mean([float(v) for v in vs]) for vs in values]
+        rows.append(f"| {method} | " + " | ".join(f"{m:.0%}" for m in means) + " |")
+        at12[method] = round(means[KS.index(12)] * 100)
+    if not rows:
+        return []
+    head = " | ".join(f"после {k}" for k in KS)
+    lines = [
+        "",
+        "## recall после k вопросов",
+        "",
+        "Сравнение методов при одинаковом числе вопросов (T-612): требование засчитывается на шаге "
+        "k, если оно выведено из первых k ответов заказчика.",
+        "",
+        f"| Метод | {head} |",
+        "|---" * (len(KS) + 1) + "|",
+        *rows,
+    ]
+    return lines + _bars("recall после 12 вопросов, %", "recall, %", at12, 100)
 
 
 def _bars(title: str, axis: str, values: Mapping[str, float], top: float) -> list[str]:
