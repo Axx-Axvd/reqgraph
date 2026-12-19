@@ -1,5 +1,5 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | label | agreement | human | pure``."""
+scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure``."""
 
 import asyncio
 import json
@@ -540,6 +540,52 @@ def budget_cmd(
     budget.write(rows, REPORTS / f"budget-{stem}.csv")
     text = budget.markdown(rows)
     (REPORTS / f"budget-{stem}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+blind_app = typer.Typer(
+    no_args_is_help=True,
+    help="Верен ли процесс разговору (T-613): слепой пакет для двух оценщиков и их согласие.",
+)
+app.add_typer(blind_app, name="blind")
+VALIDITY = REPORTS.parent / "validity" / "models"
+
+
+@blind_app.command("build")
+def blind_build_cmd(
+    runs: Annotated[
+        Path,
+        typer.Option(
+            help="папка прогонов матрицы: <метод>/<случай>/", exists=True, file_okay=False
+        ),
+    ],
+    per_method: Annotated[int, typer.Option(help="процессов от метода")] = 15,
+) -> None:
+    """Собрать package.md и ratings-template.csv в evals/validity/models; ключ — в .key.csv рядом
+    (в .gitignore, не открывать до конца оценки)."""
+    from reqgraph_evals import blind
+
+    items = blind.build(runs, VALIDITY, VALIDITY / ".key.csv", per_method=per_method)
+    typer.echo(f"процессов в пакете: {len(items)} → {VALIDITY / 'package.md'}")
+
+
+@blind_app.command("agree")
+def blind_agree_cmd(
+    first: Annotated[Path, typer.Argument(help="ratings первого оценщика", exists=True)],
+    second: Annotated[Path, typer.Argument(help="ratings второго оценщика", exists=True)],
+) -> None:
+    """Каппа Коэна двух оценщиков с 95% интервалом бутстрепа и по пунктам; правило — в протоколе."""
+    from reqgraph_evals import blind
+
+    r = blind.agree(first, second)
+    usable = "да" if r["low"] >= 0.4 else "нет"
+    per = ", ".join(f"{c} {v}" for c, v in r["by_criterion"].items())
+    text = (
+        f"# Согласие оценщиков процессов (T-613)\n\nПроцессов: {r['processes']}, пар оценок: "
+        f"{r['pairs']}. Каппа Коэна {r['kappa']} (95% интервал {r['low']}–{r['high']}). "
+        f"По пунктам: {per}. Мера годится для H2 и H3 (нижняя граница ≥ 0,4): {usable}.\n"
+    )
+    (REPORTS / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 
 
