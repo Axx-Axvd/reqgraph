@@ -41,8 +41,8 @@ class Selection:
     """Which runs of the files enter the analysis, and why the rest did not (plan, section 4)."""
 
     rows: list[dict[str, str]]
-    failed_as_zero: int  # failed after the first question: metric 0, it is the method's failure
-    restart: int  # failed before the first question (provider): to be run again, left out
+    failed_as_zero: int  # the method failed, or the provider failed twice: metric 0
+    restart: int  # the provider failed once: to be run again (--resume), left out until then
     not_started: int  # the launch's $ limit was spent
     fallback_left_out: int  # a reserve model answered and the analysis runs without such runs
 
@@ -51,11 +51,14 @@ def select(
     paths: Iterable[Path], *, failed: Literal["zero", "drop"] = "zero", fallback: bool = True
 ) -> Selection:
     """Runs of one or more results-*.csv by the rule of the analysis plan (author, 24.12):
-    - a run that failed after the interview began counts with its metrics at 0 (``failed="zero"``),
-      or is left out (``"drop"``, the sensitivity check);
-    - a run that failed before the first question is a provider failure: left out, to be restarted;
+    - a provider failure (HTTP, connection, timeout) is run once more: after the first one the run
+      is left out and waits for the restart; after the second it counts with its metrics at 0;
+    - any other failure is the method's: metrics at 0;
+    - ``failed="drop"`` leaves every failed run out instead (the sensitivity check);
     - a run not started because of the $ limit is left out;
     - ``fallback=False`` leaves out runs where a reserve model answered (ADR-017, sensitivity)."""
+    from reqgraph_evals.metrics.harness import provider_failure
+
     rows: list[dict[str, str]] = []
     zero = restart = not_started = reserve = 0
     for path in paths:
@@ -69,7 +72,7 @@ def select(
                     reserve += 1
                     continue
                 if error:
-                    if int(r.get("turns") or 0) == 0:
+                    if provider_failure(error) and int(r.get("attempt") or 1) < 2:
                         restart += 1
                         continue
                     if failed == "drop":
@@ -391,12 +394,13 @@ def markdown(comparisons: Sequence[Comparison]) -> str:
 
 def selection_markdown(chosen: Selection, *, failed: str = "zero") -> str:
     zero = (
-        f"упали после начала интервью и вошли с метрикой 0 — {chosen.failed_as_zero}"
+        f"упали (сбой метода или второй сбой провайдера) и вошли с метрикой 0 — "
+        f"{chosen.failed_as_zero}"
         if failed == "zero"
-        else "упавшие после начала интервью не вошли (проверка устойчивости)"
+        else "упавшие не вошли (проверка устойчивости)"
     )
     return (
-        f"\nПрогонов в анализе: {len(chosen.rows)}; {zero}; упали до первого вопроса (перезапуск) "
-        f"— {chosen.restart}; не начаты из-за лимита $ — {chosen.not_started}; без прогонов с "
-        f"запасной моделью — {chosen.fallback_left_out}.\n"
+        f"\nПрогонов в анализе: {len(chosen.rows)}; {zero}; первый сбой провайдера, ждут "
+        f"перезапуска — {chosen.restart}; не начаты из-за лимита $ — {chosen.not_started}; без "
+        f"прогонов с запасной моделью — {chosen.fallback_left_out}.\n"
     )

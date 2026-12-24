@@ -144,6 +144,7 @@ class Result:
     errors: int = 0
     it_level: str = "3"  # T-316: the client's IT level, 0-3 or «persona»
     not_understood: int = 0  # answers «I do not understand» (T-316)
+    attempt: int = 1  # how many times the case ran (a provider failure is run once more)
     llm_calls: int = 0  # the run and the judge
     fallback_calls: int = 0  # answered by a reserve model, the judge included (ADR-017)
     failed_calls: int = 0  # gave up after retries; billed tokens are in the cost
@@ -318,8 +319,8 @@ async def evaluate(
     running when the limit is passed runs to its end.
 
     progress — a JSON Lines file: every case is written to it as soon as it is scored, and a case
-    already in it without an error is not run again. A matrix stopped halfway goes on from where it
-    stopped; a case that failed (a model out of quota) runs again."""
+    already in it is not run again, except one not started for the limit and a first provider
+    failure (`_runs_again`): the provider's failure gets one restart, a second one stays."""
     saved = _read_progress(progress)
     order = list(METHODS)  # M1 before B1: the one-shot reads the M1 interview of its case
     rank = {m: i for i, m in enumerate(order)}
@@ -328,8 +329,9 @@ async def evaluate(
     results: list[Result] = []
     pairs: list[dict[str, Any]] = []
     for inputs in ordered:
-        if inputs.name in saved and not saved[inputs.name][0].error:  # a failed case runs again
-            result, case_pairs = saved[inputs.name]
+        before = saved.get(inputs.name)
+        if before is not None and not _runs_again(before[0]):
+            result, case_pairs = before
         elif max_usd is not None and (usd := sum(r.cost_usd for r in results)) >= max_usd:
             result = Result(
                 inputs.name,
@@ -344,6 +346,8 @@ async def evaluate(
             result, case_pairs = await _evaluate_one(
                 inputs, task, profile=profile, judge_model=judge_model, embedder=embedder, root=root
             )
+            if before is not None:
+                result.attempt = before[0].attempt + 1
             if progress is not None:
                 _write_progress(progress, result, case_pairs)
         results.append(result)
@@ -389,6 +393,34 @@ async def _evaluate_one(
     if case.evaluator_failures:  # an evaluator that failed is a result too
         result.error = "; ".join(f.error_message[:150] for f in case.evaluator_failures)
     return result, collected.pairs
+
+
+# Exceptions of a provider, not of a method: the run is restarted once (analysis plan, author 24.12)
+PROVIDER_ERRORS = (
+    "ModelHTTPError",
+    "ModelAPIError",
+    "FallbackExceptionGroup",
+    "APIConnectionError",
+    "APITimeoutError",
+    "TimeoutError",
+    "ConnectionError",
+)
+
+
+def provider_failure(error: str) -> bool:
+    """The run's error came from the provider (HTTP, connection, timeout), not from the method."""
+    return error.split(":", 1)[0].strip() in PROVIDER_ERRORS
+
+
+def _runs_again(saved: Result) -> bool:
+    """A saved case runs again on --resume: one not started for the $ limit, or the first provider
+    failure. A method's failure and a second provider failure stay: they are results (0 in the
+    analysis)."""
+    if not saved.error:
+        return False
+    if saved.error.startswith(LIMIT_SPENT):
+        return True
+    return provider_failure(saved.error) and saved.attempt < 2
 
 
 def _read_progress(path: Path | None) -> dict[str, tuple[Result, list[dict[str, Any]]]]:

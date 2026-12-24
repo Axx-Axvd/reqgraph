@@ -146,7 +146,17 @@ def test_spread_without_repeats_gives_zero_sigma_not_an_error() -> None:
 def _csv(path: Path, rows: list[dict[str, str]]) -> Path:
     import csv as _csv_mod
 
-    names = ["run", "scenario", "character", "method", "turns", "recall", "fallback_calls", "error"]
+    names = [
+        "run",
+        "scenario",
+        "character",
+        "method",
+        "turns",
+        "attempt",
+        "recall",
+        "fallback_calls",
+        "error",
+    ]
     with path.open("w", encoding="utf-8", newline="") as fh:
         writer = _csv_mod.DictWriter(fh, names)
         writer.writeheader()
@@ -155,25 +165,24 @@ def _csv(path: Path, rows: list[dict[str, str]]) -> Path:
 
 
 def test_failed_runs_follow_the_plan(tmp_path: Path) -> None:
-    """Plan, section 4 (author 24.12): failed after the interview began — metric 0; failed before
-    the first question — left out for a restart; not started for the $ limit — left out."""
+    """Plan, section 4 (author 24.12): a provider failure is run once more — left out after the
+    first, 0 after the second; a method's failure — 0; not started for the $ limit — left out."""
     base = {"scenario": "s1", "character": "c", "method": "M1", "fallback_calls": "0"}
     path = _csv(
         tmp_path / "r.csv",
         [
             {**base, "run": "ok", "turns": "12", "recall": "0.5"},
-            {**base, "run": "late", "turns": "7", "recall": "", "error": "RuntimeError: x"},
-            {**base, "run": "early", "turns": "0", "recall": "", "error": "ModelHTTPError: 503"},
+            {**base, "run": "method", "turns": "7", "error": "ValidationError: x"},
+            {**base, "run": "provider1", "turns": "7", "error": "ModelHTTPError: 503"},
+            {**base, "run": "provider2", "turns": "0", "attempt": "2", "error": "TimeoutError: "},
             {**base, "run": "limit", "turns": "0", "error": stats.LIMIT_SPENT + ": $1"},
             {**base, "run": "reserve", "turns": "12", "recall": "0.9", "fallback_calls": "2"},
         ],
     )
     main = stats.select([path])
-    assert [r["run"] for r in main.rows] == ["ok", "late", "reserve"]
-    assert (main.failed_as_zero, main.restart, main.not_started) == (1, 1, 1)
-    assert stats.scenario_means(main.rows, "recall")["M1"]["s1"] == pytest.approx(
-        (0.5 + 0 + 0.9) / 3
-    )
+    assert [r["run"] for r in main.rows] == ["ok", "method", "provider2", "reserve"]
+    assert (main.failed_as_zero, main.restart, main.not_started) == (2, 1, 1)
+    assert stats.scenario_means(main.rows, "recall")["M1"]["s1"] == pytest.approx(1.4 / 4)
     dropped = stats.select([path], failed="drop", fallback=False)
     assert [r["run"] for r in dropped.rows] == ["ok"] and dropped.fallback_left_out == 1
-    assert "с метрикой 0 — 1" in stats.selection_markdown(main)
+    assert "с метрикой 0 — 2" in stats.selection_markdown(main)

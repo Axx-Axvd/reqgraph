@@ -2,6 +2,7 @@
 A1-A3 the ablations of M2 — on stub models, with the same inputs, model and budget."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -194,10 +195,16 @@ def test_the_progress_file_keeps_a_result_with_its_judged_pairs(tmp_path: Path) 
 
 
 async def test_a_case_that_failed_runs_again_on_resume(tmp_path: Path) -> None:
-    """A free model out of quota fails a case; the resumed run tries it again, not skips it."""
+    """A free model out of quota fails a case (a provider failure); the resumed run tries it once
+    more, not skips it, and counts the attempt."""
     progress = tmp_path / "p.jsonl"
     failed = harness.Result(
-        "dev-01-cooperative-M2-r1", "dev-01", "cooperative", "M2", 1, error="429"
+        "dev-01-cooperative-M2-r1",
+        "dev-01",
+        "cooperative",
+        "M2",
+        1,
+        error="ModelHTTPError: status_code: 429",
     )
     harness._write_progress(progress, failed, [])
     calls: list[str] = []
@@ -217,6 +224,7 @@ async def test_a_case_that_failed_runs_again_on_resume(tmp_path: Path) -> None:
         embedder=TestEmbeddingModel(),
     )
     assert calls == ["dev-01-cooperative-M2-r1"] and results[0].error == ""
+    assert results[0].attempt == 2
     assert harness._read_progress(progress)[failed.run][0].error == ""  # the later line wins
 
 
@@ -267,3 +275,15 @@ def test_the_matrix_needs_a_profile() -> None:
 
     result = CliRunner().invoke(app, ["matrix", "--scenarios", "dev-01"])
     assert result.exit_code == 2 and "--profile" in result.output
+
+
+def test_a_provider_failure_runs_once_more_and_a_second_one_stays() -> None:
+    """Analysis plan (author 24.12): the provider's failure gets one restart on --resume; a second
+    one and a method's failure are results; a case not started for the limit runs again."""
+    r = harness.Result("x", "dev-01", "cooperative", "M1", 1)
+    assert harness._runs_again(replace(r, error="ModelHTTPError: 503"))
+    assert not harness._runs_again(replace(r, error="ModelHTTPError: 503", attempt=2))
+    assert not harness._runs_again(replace(r, error="ValidationError: bad answer"))
+    assert harness._runs_again(replace(r, error=harness.LIMIT_SPENT + ": $1"))
+    assert not harness._runs_again(r)
+    assert harness.provider_failure("FallbackExceptionGroup: all models failed")
