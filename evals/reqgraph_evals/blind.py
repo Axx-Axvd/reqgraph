@@ -5,6 +5,8 @@ random code, the conversation and the process in plain words — not the method,
 checks. The key «code → method, run, process» is kept apart and opened after both ratings."""
 
 import csv
+import html
+import json
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -28,7 +30,14 @@ TITLES = {
     "clear": "Понятно человеку без ИТ",
 }
 NA = {"н/п", "na", ""}
+MARKS = {"0", "1", "2"} | NA
 SEED = 42
+DROP_BELOW = 0.2  # a criterion whose kappa is lower is excluded (the protocol's decision rule)
+USABLE_FROM = 0.4  # the measure is usable when the kappa's lower 95% bound is at least this
+
+
+class RatingsError(ValueError):
+    """A ratings file a rater cannot hand in as it is: the message says what to fix."""
 
 
 def process_text(dsl: ProcessDSL) -> list[str]:
@@ -100,13 +109,38 @@ class Item:
     process: str  # PRC-01
 
 
-def _processes(project: Path) -> list[str]:
+def _processes(project: Path) -> tuple[list[str], int]:
+    """Processes with steps, and how many have none (empty DSL): those stay out of the sample."""
     graph = FileStore(project).load().graph
-    ids = []
+    ids, empty = [], 0
     for node in graph.nodes_of("PRC"):
-        if isinstance(node, ProcessNode) and node.dsl and parse_process(node.dsl).nodes:
+        if not isinstance(node, ProcessNode):
+            continue
+        if node.dsl and parse_process(node.dsl).nodes:
             ids.append(node.id)
-    return sorted(ids)
+        else:
+            empty += 1
+    return sorted(ids), empty
+
+
+def _cases(runs: Path, methods: Sequence[str]) -> list[str]:
+    folders = [{p.name for p in (runs / m).iterdir() if p.is_dir()} for m in methods]
+    return sorted(set.intersection(*folders)) if folders else []
+
+
+def census(runs: Path, methods: Sequence[str] = ("M1", "B2")) -> dict[str, dict[str, int]]:
+    """Per method, over the cases every method has: runs, processes with steps, empty ones — the
+    protocol writes the number of empty processes down apart from the sample."""
+    cases = _cases(runs, methods)
+    out: dict[str, dict[str, int]] = {}
+    for method in methods:
+        found = [_processes(runs / method / case) for case in cases]
+        out[method] = {
+            "runs": len(cases),
+            "processes": sum(len(ids) for ids, _ in found),
+            "empty": sum(empty for _, empty in found),
+        }
+    return out
 
 
 def sample(
@@ -115,13 +149,12 @@ def sample(
     """Processes of the cases every method has: at most `per_run` from a run, then `per_method`
     from each method's pool — seeded, so the package is the same each time."""
     rnd = random.Random(seed)
-    folders = [{p.name for p in (runs / m).iterdir() if p.is_dir()} for m in methods]
-    cases = sorted(set.intersection(*folders)) if folders else []
+    cases = _cases(runs, methods)
     chosen: list[tuple[str, str, str]] = []
     for method in methods:
         pool = []
         for case in cases:
-            ids = _processes(runs / method / case)
+            ids, _ = _processes(runs / method / case)
             rnd.shuffle(ids)
             pool += [(method, case, pid) for pid in ids[:per_run]]
         chosen += sorted(rnd.sample(pool, min(per_method, len(pool))))
@@ -154,11 +187,13 @@ def build(
         "|---|---|",
         *[f"| {c} | {TITLES[c]} |" for c in CRITERIA],
     ]
+    sections: list[tuple[str, str, list[str], list[str]]] = []
     for item in items:
         graph = FileStore(runs / item.method / item.run).load().graph
         node = graph.nodes[item.process]
         assert isinstance(node, ProcessNode) and node.dsl
         dsl = parse_process(node.dsl)
+        sections.append((item.code, dsl.name, conversation(graph), process_text(dsl)))
         lines += [
             "",
             f"## {item.code} · {dsl.name}",
@@ -172,6 +207,7 @@ def build(
             *process_text(dsl),
         ]
     (out / "package.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (out / "package.html").write_text(page(sections), encoding="utf-8")
     with (out / "ratings-template.csv").open("w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(["code", *CRITERIA, "comment"])
@@ -181,26 +217,101 @@ def build(
         writer = csv.writer(fh)
         writer.writerow(["code", "method", "run", "process"])
         writer.writerows([[i.code, i.method, i.run, i.process] for i in items])
+    counts = {"runs": str(runs), "seed": seed, "per_method": per_method, "per_run": per_run}
+    sample_file = key.with_name(".sample.json")  # per method, kept with the key
+    sample_file.write_text(
+        json.dumps({**counts, "methods": census(runs, methods)}, ensure_ascii=False, indent=2)
+        + "\n",
+        encoding="utf-8",
+    )
     return items
 
 
-def _read(path: Path) -> dict[str, dict[str, str]]:
-    with path.open(encoding="utf-8") as fh:
-        return {
-            r["code"]: {c: (r.get(c) or "").strip().lower() for c in CRITERIA}
+def read_ratings(path: Path, codes: Sequence[str] | None = None) -> dict[str, dict[str, str]]:
+    """A rater's file, checked: every column of the template, a mark 0 / 1 / 2 / н/п in each cell
+    (an empty cell is н/п), each code once and — with `codes` — exactly the package's codes.
+    Excel's UTF-8 with BOM reads too."""
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        missing = [c for c in ("code", *CRITERIA) if c not in (reader.fieldnames or [])]
+        if missing:
+            raise RatingsError(f"{path.name}: нет столбцов {', '.join(missing)}")
+        rows = list(reader)
+    problems: list[str] = []
+    marks: dict[str, dict[str, str]] = {}
+    for number, row in enumerate(rows, 2):
+        code = (row.get("code") or "").strip().upper()
+        if not code:
+            continue
+        if code in marks:
+            problems.append(f"строка {number}: код {code} второй раз")
+        values = {c: (row.get(c) or "").strip().lower() for c in CRITERIA}
+        for c, v in values.items():
+            if v not in MARKS:
+                problems.append(f"строка {number}, {code}, {c}: «{v}» — нужно 0, 1, 2 или н/п")
+        marks[code] = values
+    if codes is not None:
+        lost = sorted(set(codes) - marks.keys())
+        extra = sorted(marks.keys() - set(codes))
+        if lost:
+            problems.append(f"нет оценок процессов: {', '.join(lost)}")
+        if extra:
+            problems.append(f"коды не из пакета: {', '.join(extra)}")
+    if problems:
+        raise RatingsError(f"{path.name}: " + "; ".join(problems))
+    return marks
+
+
+def template_codes(template: Path) -> list[str]:
+    with template.open(encoding="utf-8-sig", newline="") as fh:
+        return [r["code"].strip().upper() for r in csv.DictReader(fh) if r.get("code")]
+
+
+def blanks(path: Path) -> list[str]:
+    """«P03 steps» for every empty cell: an empty cell counts as н/п, so it is better said out
+    loud than left by mistake."""
+    with path.open(encoding="utf-8-sig", newline="") as fh:
+        return [
+            f"{(r.get('code') or '').strip().upper()} {c}"
             for r in csv.DictReader(fh)
-        }
+            if (r.get("code") or "").strip()
+            for c in CRITERIA
+            if not (r.get(c) or "").strip()
+        ]
 
 
-def _score(marks: Mapping[str, str]) -> float | None:
-    values = [int(v) for v in marks.values() if v not in NA]
+def unrated(marks: Mapping[str, Mapping[str, str]]) -> list[str]:
+    """Codes with every criterion left as н/п or empty: most likely not rated yet."""
+    return sorted(code for code, m in marks.items() if all(v in NA for v in m.values()))
+
+
+def _score(marks: Mapping[str, str], only: Sequence[str] = CRITERIA) -> float | None:
+    values = [int(marks[c]) for c in only if marks[c] not in NA]
     return sum(values) / (2 * len(values)) if values else None
 
 
-def agree(a: Path, b: Path, *, repeats: int = 10_000, seed: int = SEED) -> dict[str, Any]:
+def _interval(values: Sequence[float]) -> tuple[float, float]:
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0, 0.0
+    low = ordered[int(0.025 * len(ordered))]
+    high = ordered[min(len(ordered) - 1, int(0.975 * len(ordered)))]
+    return round(low, 4), round(high, 4)
+
+
+def agree(
+    a: Path,
+    b: Path,
+    *,
+    codes: Sequence[str] | None = None,
+    repeats: int = 10_000,
+    seed: int = SEED,
+) -> dict[str, Any]:
     """Cohen's kappa over every «process × criterion» both rated (0/1/2), its 95% bootstrap interval
-    by processes, kappa per criterion, and each process's score — the mean of the two raters."""
-    first, second = _read(a), _read(b)
+    by processes, kappa per criterion, the criteria the protocol drops (kappa below 0.2) and each
+    process's score — the mean of the two raters over the criteria kept. With `codes` (the
+    package's), both files must rate exactly those processes."""
+    first, second = read_ratings(a, codes), read_ratings(b, codes)
     codes = sorted(first.keys() & second.keys())
 
     def pairs(of: Sequence[str], only: Sequence[str] = CRITERIA) -> tuple[list[str], list[str]]:
@@ -221,16 +332,16 @@ def agree(a: Path, b: Path, *, repeats: int = 10_000, seed: int = SEED) -> dict[
         bx, by = pairs([rnd.choice(codes) for _ in codes])
         if bx:
             boot.append(cohen_kappa(bx, by))
-    boot.sort()
-    low = round(boot[int(0.025 * len(boot))], 4) if boot else 0.0
-    high = round(boot[min(len(boot) - 1, int(0.975 * len(boot)))], 4) if boot else 0.0
-    by_criterion = {}
+    low, high = _interval(boot)
+    by_criterion: dict[str, float | None] = {}
     for c in CRITERIA:
         cx, cy = pairs(codes, (c,))
         by_criterion[c] = round(cohen_kappa(cx, cy), 4) if cx else None
+    dropped = [c for c, k in by_criterion.items() if k is not None and k < DROP_BELOW]
+    kept = [c for c in CRITERIA if c not in dropped]
     scores = {}
     for code in codes:
-        s = [v for v in (_score(first[code]), _score(second[code])) if v is not None]
+        s = [v for v in (_score(first[code], kept), _score(second[code], kept)) if v is not None]
         if s:
             scores[code] = round(sum(s) / len(s), 4)
     return {
@@ -239,6 +350,89 @@ def agree(a: Path, b: Path, *, repeats: int = 10_000, seed: int = SEED) -> dict[
         "kappa": kappa,
         "low": low,
         "high": high,
+        "usable": bool(x) and low >= USABLE_FROM,
         "by_criterion": by_criterion,
+        "dropped": dropped,
         "scores": scores,
     }
+
+
+def read_key(key: Path) -> dict[str, str]:
+    """code → method, from the key opened after both ratings are handed in."""
+    with key.open(encoding="utf-8", newline="") as fh:
+        return {r["code"]: r["method"] for r in csv.DictReader(fh)}
+
+
+def compare(
+    scores: Mapping[str, float],
+    methods_of: Mapping[str, str],
+    *,
+    methods: tuple[str, str] = ("M1", "B2"),
+    repeats: int = 10_000,
+    seed: int = SEED,
+) -> dict[str, Any]:
+    """The difference of means first − second over the processes' scores with a 95% bootstrap
+    interval by processes (resampled within each method, as the package holds 15 of each). The test
+    and its correction come from the analysis plan (T-614), not from here."""
+    groups = {m: [v for code, v in scores.items() if methods_of.get(code) == m] for m in methods}
+    if not all(groups.values()):
+        empty = [m for m, values in groups.items() if not values]
+        raise ValueError(f"нет оценённых процессов метода: {', '.join(empty)}")
+
+    def mean(values: Sequence[float]) -> float:
+        return sum(values) / len(values)
+
+    first, second = (groups[m] for m in methods)
+    rnd = random.Random(seed)
+    boot = [
+        mean([rnd.choice(first) for _ in first]) - mean([rnd.choice(second) for _ in second])
+        for _ in range(repeats)
+    ]
+    low, high = _interval(boot)
+    return {
+        "n": {m: len(groups[m]) for m in methods},
+        "mean": {m: round(mean(groups[m]), 4) for m in methods},
+        "difference": round(mean(first) - mean(second), 4),
+        "low": low,
+        "high": high,
+    }
+
+
+_PAGE = Path(__file__).with_name("blind_page.html")
+
+
+def page(sections: Sequence[tuple[str, str, Sequence[str], Sequence[str]]]) -> str:
+    """package.html: the same package as a page a rater fills in a browser with no network — marks
+    are kept in the browser and saved as ratings-<name>.csv in the template's columns."""
+
+    def line(text: str) -> str:
+        escaped = html.escape(text)
+        if escaped.startswith("**"):
+            head, _, rest = escaped[2:].partition("**")
+            return f"<p><b>{head}</b>{rest}</p>"
+        if escaped.startswith("- "):
+            return f"<li>{escaped[2:]}</li>"
+        return f"<p>{escaped}</p>"
+
+    def process(lines: Sequence[str]) -> str:
+        items = [line(t) for t in lines]
+        head = [i for i in items if not i.startswith("<li>")]
+        steps = [i for i in items if i.startswith("<li>")]
+        return "".join(head) + (f"<ol>{''.join(steps)}</ol>" if steps else "")
+
+    cards = []
+    for code, name, talk, steps in sections:
+        cards.append(
+            f'<section class="item" data-code="{html.escape(code)}">'
+            f"<h2>{html.escape(code)} · {html.escape(name)}</h2>"
+            f'<div class="cols"><div class="talk"><h3>Разговор</h3>'
+            f"{''.join(line(t) for t in talk)}</div>"
+            f'<div class="proc"><h3>Процесс</h3>{process(steps)}</div></div>'
+            '<div class="marks"></div></section>'
+        )
+    criteria = json.dumps([[c, TITLES[c]] for c in CRITERIA], ensure_ascii=False)
+    return (
+        _PAGE.read_text(encoding="utf-8")
+        .replace("/*CRITERIA*/[]", criteria)
+        .replace("<!--ITEMS-->", "\n".join(cards))
+    )
