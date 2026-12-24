@@ -29,7 +29,7 @@ from reqgraph.graph.edges import Rel
 from reqgraph.graph.graph import ArtifactGraph
 from reqgraph.graph.store.base import ProjectStore
 from reqgraph.graph.store.project import Project
-from reqgraph.llm.router import structured
+from reqgraph.llm.router import CallStats, structured
 
 
 class EventSink(Protocol):
@@ -107,6 +107,14 @@ class RunContext:
         """One LLM call through llm/ (ADR-013): budget checked and counted, an llm_call event
         with the template name and hash (experiment records, CLAUDE.md)."""
         run_budget = budget.to_run_budget()
+        prompt_info = (
+            {} if template is None else {"prompt": template.name, "prompt_hash": template.hash}
+        )
+
+        def failed(stats: CallStats) -> None:  # a call that gave up is billed and recorded too
+            if stats.outcome == "failed":
+                self.events.emit("llm_call", **asdict(stats), **prompt_info)
+
         output, stats = await structured(
             role,
             prompt,
@@ -114,9 +122,7 @@ class RunContext:
             profile=self.profile,
             budget=run_budget,
             model=self.models.get(role) or self.models.get("*"),
-        )
-        prompt_info = (
-            {} if template is None else {"prompt": template.name, "prompt_hash": template.hash}
+            on_call=failed,
         )
         self.events.emit("llm_call", **asdict(stats), **prompt_info)
         return output, BudgetState.of(run_budget)

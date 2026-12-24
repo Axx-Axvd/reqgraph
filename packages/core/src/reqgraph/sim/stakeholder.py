@@ -89,6 +89,7 @@ class Stakeholder:
     mentioned: set[str] = field(default_factory=set)  # told in general words (vague)
     wrong: list[str] = field(default_factory=list)  # told with a wrong number, not corrected yet
     log: list[dict[str, Any]] = field(default_factory=list)
+    prompts: dict[str, str] = field(default_factory=dict)  # template name -> hash, for the record
 
     def __post_init__(self) -> None:
         self.rng = random.Random(f"{self.seed}:{self.scenario.id}:{self.character}")
@@ -236,6 +237,7 @@ class Stakeholder:
 
     async def _ask[T](self, name: str, output: type[T], **values: Any) -> tuple[T, CallStats]:
         prompt = load_prompt(name)
+        self.prompts[prompt.name] = prompt.hash
         result, stats = await structured(
             "stakeholder", prompt.render(**values), output, profile=self.profile, model=self.model
         )

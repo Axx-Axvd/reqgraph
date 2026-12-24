@@ -20,6 +20,7 @@ from typing import Any, Literal
 import yaml
 from pydantic_ai.models import Model
 from reqgraph.agents.interview import EVENTS, interview_project
+from reqgraph.agents.prompts import load_prompt
 from reqgraph.agents.run import init_project
 from reqgraph.llm.config import load_roles
 from reqgraph.sim.stakeholder import Character, Stakeholder, summary
@@ -48,7 +49,8 @@ class Row:
     models: str = ""  # role=provider/model of every role that answered, the simulator included
     temperature: float = 0.0  # agents
     sim_temperature: float = 0.0
-    seed: int | None = None
+    seed: int | None = None  # the simulator's seed (42 + repeat): its random choices per repeat
+    llm_seed: int | None = None  # the seed sent to the models that accept one (roles.yaml)
     prompt_hashes: str = ""
     package_version: str = ""
     turns: int = 0
@@ -68,6 +70,10 @@ class Row:
     requirements: int = 0
     errors_final: int = 0
     llm_calls: int = 0
+    fallback_calls: int = 0  # answered by a reserve of the role's ladder (ADR-017: run is marked)
+    failed_calls: int = 0  # calls that gave up after their retries; their tokens are in the cost
+    llm_failed: int = 0  # passes the Analyst skipped: every model failed, the turns stayed unread
+    stops: str = ""  # stop events, reason@node (budget@analyst): the run ended early
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float = 0.0
@@ -131,6 +137,7 @@ async def run_interview(
         cfg.temperature("stakeholder"),
     )
     row.seed = (cfg.defaults.seed or 0) + repeat  # the simulator's random choices per repeat
+    row.llm_seed = cfg.defaults.seed
     row.it_level = "persona" if it_level is None else str(it_level)
     sim = Stakeholder(
         scenario, character, seed=row.seed, profile=profile, model=sim_model, it_level=it_level
@@ -203,6 +210,19 @@ def _events(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
+def models_of(calls: Sequence[Mapping[str, Any]]) -> str:
+    """role=provider/model of every model that answered the role, in the order of first use; a
+    reserve shows next to the main one (``a+b``), a name the provider reported differently — in
+    brackets (``deepseek/deepseek-v4-flash[deepseek/deepseek-v4.1-flash]``)."""
+    by_role: dict[str, dict[str, None]] = {}
+    for c in calls:
+        name = f"{c['provider']}/{c['model']}"
+        if served := c.get("served_model"):
+            name += f"[{served}]"
+        by_role.setdefault(c["role"], {})[name] = None
+    return "; ".join(f"{role}={'+'.join(names)}" for role, names in sorted(by_role.items()))
+
+
 def _fill(
     row: Row,
     events: Sequence[dict[str, Any]],
@@ -212,9 +232,18 @@ def _fill(
 ) -> None:
     calls = [e for e in events if e["type"] == "llm_call"] + list(sim_calls)
     row.llm_calls = len(calls)
-    by_role = {c["role"]: f"{c['provider']}/{c['model']}" for c in calls}
-    row.models = "; ".join(f"{role}={model}" for role, model in sorted(by_role.items()))
+    row.models = models_of(calls)
+    row.fallback_calls = sum(bool(c.get("fallback")) for c in calls)
+    row.failed_calls = sum(c.get("outcome") == "failed" for c in calls)
+    row.llm_failed = sum(e["type"] == "llm_failed" for e in events)
+    row.stops = ", ".join(
+        f"{e.get('reason', '')}@{e.get('node', '')}" for e in events if e["type"] == "stop"
+    )
     hashes = {c["prompt"]: c["prompt_hash"] for c in calls if "prompt" in c}
+    hashes |= sim.prompts  # the simulator's templates (audit P1-4)
+    if row.interviewer == "questionnaire":  # B3: the fixed questions are a prompt file too
+        questions = load_prompt("interviewer/questionnaire")
+        hashes[questions.name] = questions.hash
     row.prompt_hashes = "; ".join(f"{k}={v}" for k, v in sorted(hashes.items()))
     row.input_tokens = sum(c["input_tokens"] for c in calls)
     row.output_tokens = sum(c["output_tokens"] for c in calls)

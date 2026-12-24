@@ -9,7 +9,13 @@ import pytest
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
-from reqgraph_evals.interview import CSV_FIELDS, run_interview, summary_markdown, write_csv
+from reqgraph_evals.interview import (
+    CSV_FIELDS,
+    models_of,
+    run_interview,
+    summary_markdown,
+    write_csv,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -67,6 +73,9 @@ async def test_a_dialog_with_the_simulator_is_recorded(tmp_path: Path) -> None:
     assert "stakeholder=function/" in row.models and "interviewer=test/test" in row.models
     assert row.sim_temperature == 0.7 and row.seed == 43  # roles.yaml seed + the repeat
     assert "interviewer/ask=" in row.prompt_hashes
+    assert "stakeholder/" in row.prompt_hashes  # the simulator's templates too (audit P1-4)
+    assert row.llm_seed == 42  # the models' seed is recorded apart from the simulator's
+    assert (row.fallback_calls, row.failed_calls, row.llm_failed, row.stops) == (0, 0, 0, "")
     dialog = (tmp_path / "dialogs" / "dev-01-cooperative-r1.md").read_text(encoding="utf-8")
     assert f"**Интервьюер:** {QUESTION}" in dialog and "H-013 (exceptions) — рассказал" in dialog
     assert "## Не рассказано" in dialog and "H-001 (goals)" in dialog
@@ -85,3 +94,52 @@ async def test_test_scenarios_stay_sealed() -> None:
 
     with pytest.raises(SealedScenario):
         await run_interview("test-01", "vague", 1, models=agents(), sim_model=simulator([]))
+
+
+def test_every_model_of_a_role_is_recorded_with_the_reserve_and_the_reported_name() -> None:
+    """Audit 1: the record kept only the model of a role's last call; a reserve answer (ADR-017)
+    or a model the provider swapped in (deepseek-v4-flash → v4.1) was lost."""
+    calls = [
+        {"role": "modeler", "provider": "openrouter", "model": "deepseek/deepseek-v4-flash"},
+        {"role": "modeler", "provider": "gemini", "model": "gemini-3.5-flash-lite"},
+        {"role": "modeler", "provider": "openrouter", "model": "deepseek/deepseek-v4-flash"},
+        {
+            "role": "analyst",
+            "provider": "openrouter",
+            "model": "deepseek/deepseek-v4-flash",
+            "served_model": "deepseek/deepseek-v4.1-flash",
+        },
+    ]
+    assert models_of(calls) == (
+        "analyst=openrouter/deepseek/deepseek-v4-flash[deepseek/deepseek-v4.1-flash]; "
+        "modeler=openrouter/deepseek/deepseek-v4-flash+gemini/gemini-3.5-flash-lite"
+    )
+
+
+def test_analyst_failures_and_early_stops_reach_the_row() -> None:
+    """Audit P2-2: skipped Analyst passes and a budget stop were only in the events file."""
+    from reqgraph.sim.stakeholder import Stakeholder
+    from reqgraph_evals import interview
+    from reqgraph_evals.scenario import load_scenario
+
+    sim = Stakeholder(load_scenario("dev-01"))
+    call = {
+        "role": "analyst",
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4-flash",
+        "input_tokens": 10,
+        "output_tokens": 5,
+        "cost_usd": 0.01,
+        "latency_ms": 1,
+    }
+    events = [
+        {"type": "llm_call", **call, "outcome": "failed", "fallback": True},
+        {"type": "llm_failed", "agent": "analyst", "error": "FallbackExceptionGroup"},
+        {"type": "llm_call", **call, "outcome": "ok"},
+        {"type": "stop", "reason": "budget", "node": "analyst"},
+    ]
+    row = interview.Row("dev-01", "cooperative", 1)
+    interview._fill(row, events, [], [], sim)
+    assert (row.llm_calls, row.failed_calls, row.fallback_calls) == (2, 1, 1)
+    assert row.llm_failed == 1 and row.stops == "budget@analyst"
+    assert row.cost_usd == pytest.approx(0.02)  # the failed call is billed too

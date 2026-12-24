@@ -70,6 +70,9 @@ async def test_the_matrix_runs_every_method_with_the_same_inputs(tmp_path: Path)
     assert [r.method for r in results] == ["M1", "B1", "B2", "B3"]  # M1 first: B1 reads it
     assert {r.error for r in results} == {""}
     assert len({r.seed for r in results}) == 1  # the same simulator seed for every method
+    assert "interviewer/questionnaire=" in by["B3"].prompt_hashes  # audit P1-4
+    assert all("judge/match=" in r.prompt_hashes for r in results)
+    assert {r.llm_seed for r in results} == {42} and {r.fallback_calls for r in results} == {0}
     assert by["B3"].turns == len(questionnaire()) and by["M1"].turns == by["B2"].turns == 2
     assert by["B1"].turns == by["M1"].turns and by["B1"].llm_calls >= 1
     assert by["B1"].requirements >= 1 and "analyst=test/" in by["B1"].models
