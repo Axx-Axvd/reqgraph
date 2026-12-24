@@ -46,3 +46,4 @@ Thumbs.db
 evals/validity/models/.key.csv
 evals/validity/judge/.key.csv
 evals/validity/judge-full/.key.csv
+evals/validity/models/.sample.json
