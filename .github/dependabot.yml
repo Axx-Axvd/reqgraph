@@ -24,6 +24,9 @@ updates:
       # TypeScript 7 ломает lint и build сайта (PR #75); вернуться, когда сайт будет готов к переходу.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Типы Node — по самой младшей поддерживаемой версии (Node 22 в CI и engines; PR #155).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
         update-types: ["minor", "patch"]
