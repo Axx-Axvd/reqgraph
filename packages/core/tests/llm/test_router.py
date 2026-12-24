@@ -327,3 +327,57 @@ async def test_the_key_stays_in_its_own_task(monkeypatch: pytest.MonkeyPatch) ->
 
     await asyncio.gather(run("byok", "user-key"), run("ours", None))
     assert seen == {"byok": "user-key", "ours": "placeholder"}
+
+
+async def test_a_reserve_answer_is_marked_as_fallback(fake_models: dict[str, Model]) -> None:
+    """ADR-017: a run where the reserve answered is marked; the first model is not a fallback."""
+    _, first_ok = await structured("reviewer", "x", Requirement, profile="free")
+    assert first_ok.fallback is False and first_ok.served_model == ""
+    first, second = load_roles().ladder("reviewer", "free")[:2]
+    fake_models[first.id] = failing_model(first.model, 429)
+    _, stats = await structured("reviewer", "x", Requirement, profile="free")
+    assert stats.model == second.model and stats.fallback is True
+
+
+async def test_a_dated_model_name_is_matched_and_kept(fake_models: dict[str, Model]) -> None:
+    """OpenRouter may report a dated name, or another model it routed to: the step is found by
+    prefix and the reported name is kept, so a silently swapped model is visible in the record."""
+    step = load_roles().ladder("analyst", "cheap")[0]
+    fake_models[step.id] = ok_model(step.model + "-20260423")
+    _, stats = await structured("analyst", "x", Requirement, profile="cheap")
+    assert stats.model == step.model and stats.fallback is False
+    assert stats.served_model == step.model + "-20260423"
+
+    fake_models[step.id] = ok_model("deepseek/deepseek-v4.1-flash")
+    _, swapped = await structured("analyst", "x", Requirement, profile="cheap")
+    assert swapped.model == step.model and swapped.served_model == "deepseek/deepseek-v4.1-flash"
+
+
+async def test_a_call_that_fails_after_retries_still_counts_its_tokens(
+    fake_models: dict[str, Model],
+) -> None:
+    """Audit P2-6: invalid answers are billed; a call that gives up must not cost nothing."""
+    for step in load_roles().ladder("stakeholder", "cheap"):
+        fake_models[step.id] = FunctionModel(answer("не JSON"), model_name=step.model)
+    budget = RunBudget(usd=1.0, tokens=10**6)
+    seen: list[router.CallStats] = []
+    with pytest.raises(Exception):  # noqa: B017 - pydantic-ai's own error after the retries
+        await structured(
+            "stakeholder", "x", Requirement, profile="cheap", budget=budget, on_call=seen.append
+        )
+    assert [s.outcome for s in seen] == ["failed"]
+    failed = seen[0]
+    assert failed.requests == load_roles().defaults.retries + 1
+    assert failed.input_tokens > 0 and failed.cost_usd > 0
+    assert budget.spent_usd == pytest.approx(failed.cost_usd)
+
+
+async def test_a_ladder_down_with_http_errors_reports_a_failed_call_at_no_cost(
+    fake_models: dict[str, Model],
+) -> None:
+    for step in load_roles().ladder("reviewer", "cheap"):
+        fake_models[step.id] = failing_model(step.model, 503)
+    seen: list[router.CallStats] = []
+    with pytest.raises(FallbackExceptionGroup):
+        await structured("reviewer", "x", Requirement, profile="cheap", on_call=seen.append)
+    assert [(s.outcome, s.requests, s.cost_usd) for s in seen] == [("failed", 0, 0.0)]

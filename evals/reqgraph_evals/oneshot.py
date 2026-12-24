@@ -9,7 +9,7 @@ import json
 import shutil
 import tempfile
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import asdict, replace
 from importlib.metadata import version
 from pathlib import Path
 
@@ -26,10 +26,10 @@ from reqgraph.graph.patch import AddOp, GraphPatch, Op
 from reqgraph.graph.store import FileStore
 from reqgraph.llm.config import load_roles
 from reqgraph.llm.prompts import read_prompt
-from reqgraph.llm.router import structured
+from reqgraph.llm.router import CallStats, structured
 from reqgraph.sim.stakeholder import Character
 
-from reqgraph_evals.interview import Row, case_key
+from reqgraph_evals.interview import Row, case_key, models_of
 from reqgraph_evals.scenario import SCENARIOS, load_scenario
 
 ROLE = "analyst"
@@ -90,6 +90,7 @@ async def run_one_shot(
     row.it_level = "persona" if it_level is None else str(it_level)  # the level of the M1 interview
     row.temperature = cfg.temperature(ROLE)
     row.seed = (cfg.defaults.seed or 0) + repeat
+    row.llm_seed = cfg.defaults.seed
     if not source.is_dir():
         row.error = f"B1 нужен прогон M1 того же случая: нет {source}"
         return row
@@ -123,14 +124,28 @@ async def run_one_shot(
             ],
         )
         chosen = (models or {}).get(ROLE) or (models or {}).get("*")
+        row.prompt_hashes = f"oneshot/extract={prompt.hash}"
+        failed: list[CallStats] = []
         try:
-            draft, stats = await structured(ROLE, text, OneShotDraft, profile=profile, model=chosen)
+            draft, stats = await structured(
+                ROLE,
+                text,
+                OneShotDraft,
+                profile=profile,
+                model=chosen,
+                on_call=lambda s: failed.append(s) if s.outcome == "failed" else None,
+            )
         except Exception as exc:  # a failed run is a result too (CLAUDE.md, honesty)
             row.error = f"{type(exc).__name__}: {exc}"[:300]
+            row.llm_calls = row.failed_calls = len(failed)  # billed even so (audit P2-6)
+            row.models = models_of([asdict(s) for s in failed])
+            row.cost_usd = sum(s.cost_usd for s in failed)
+            row.input_tokens = sum(s.input_tokens for s in failed)
+            row.output_tokens = sum(s.output_tokens for s in failed)
             return row
         row.llm_calls = 1
-        row.models = f"{ROLE}={stats.provider}/{stats.model}"
-        row.prompt_hashes = f"oneshot/extract={prompt.hash}"
+        row.models = models_of([asdict(stats)])
+        row.fallback_calls = int(stats.fallback)
         row.input_tokens, row.output_tokens = stats.input_tokens, stats.output_tokens
         row.cost_usd, row.latency_ms = stats.cost_usd, stats.latency_ms
         requirements = to_patch(

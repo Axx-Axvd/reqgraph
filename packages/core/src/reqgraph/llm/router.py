@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, capture_run_messages
 from pydantic_ai.exceptions import (
     FallbackExceptionGroup,
     ModelAPIError,
@@ -75,7 +75,9 @@ class CallStats:
     cost_usd: float
     list_cost_usd: float | None
     latency_ms: int
-    outcome: Literal["ok"]
+    outcome: Literal["ok", "failed"]
+    fallback: bool = False  # answered by a reserve of the ladder, not its first model (ADR-017)
+    served_model: str = ""  # the model name the provider reported, when it differs from `model`
 
 
 @dataclass
@@ -194,10 +196,52 @@ def _list_price(response: ModelResponse) -> float | None:
 
 
 def _answered_by(steps: tuple[Step, ...], model_name: str | None) -> Step:
+    """The ladder step whose model answered. Providers may report a dated or prefixed name
+    (``deepseek/deepseek-v4-flash-20260423``, ``models/gemini-…``): a name that starts or ends with
+    a step's model counts as that step. An unknown name is the first step — the caller keeps the
+    reported name in ``served_model``."""
     for step in steps:
         if step.model == model_name:
             return step
+    for step in steps:
+        if model_name and (model_name.startswith(step.model) or model_name.endswith(step.model)):
+            return step
     return steps[0]
+
+
+def _priced(cfg: RolesConfig, step: Step, input_tokens: int, output_tokens: int) -> float:
+    """Dollars a call cost: zero on a free tier, else the own price list; unknown — zero."""
+    if cfg.is_free(step):
+        return 0.0
+    return cfg.price(step, input_tokens, output_tokens) or 0.0
+
+
+def _failed_stats(
+    cfg: RolesConfig, role: str, steps: tuple[Step, ...], messages: list[object], latency_ms: int
+) -> CallStats:
+    """A call that raised after its retries: the tokens of every response it got are billed too
+    (invalid outputs, responses a reserve was asked after), so they count in the run's cost."""
+    responses = [m for m in messages if isinstance(m, ModelResponse)]
+    cost, tokens_in, tokens_out = 0.0, 0, 0
+    for response in responses:
+        step = _answered_by(steps, response.model_name)
+        tokens_in += response.usage.input_tokens
+        tokens_out += response.usage.output_tokens
+        cost += _priced(cfg, step, response.usage.input_tokens, response.usage.output_tokens)
+    last = _answered_by(steps, responses[-1].model_name) if responses else steps[0]
+    return CallStats(
+        role=role,
+        model=last.model,
+        provider=last.provider,
+        input_tokens=tokens_in,
+        output_tokens=tokens_out,
+        requests=len(responses),
+        cost_usd=cost,
+        list_cost_usd=cost,
+        latency_ms=latency_ms,
+        outcome="failed",
+        fallback=last != steps[0],
+    )
 
 
 async def structured[T](
@@ -242,30 +286,43 @@ async def structured[T](
 
     started, waited = time.perf_counter(), 0.0
     for attempt in range(cfg.defaults.rate_limit_retries + 1):
-        try:
-            # a hard cap over the whole ladder: a hung connection must not stop a run for good
-            async with asyncio.timeout(
-                cfg.defaults.timeout_s * (cfg.defaults.retries + 2) * len(steps)
-            ):
-                result = await agent.run(
-                    prompt,
-                    model_settings=settings,
-                    usage_limits=UsageLimits(
-                        request_limit=cfg.defaults.retries + 2, total_tokens_limit=token_cap
-                    ),
+        with capture_run_messages() as messages:
+            try:
+                # a hard cap over the whole ladder: a hung connection must not stop a run for good
+                async with asyncio.timeout(
+                    cfg.defaults.timeout_s * (cfg.defaults.retries + 2) * len(steps)
+                ):
+                    result = await agent.run(
+                        prompt,
+                        model_settings=settings,
+                        usage_limits=UsageLimits(
+                            request_limit=cfg.defaults.retries + 2, total_tokens_limit=token_cap
+                        ),
+                    )
+                break
+            except Exception as exc:
+                wait = (
+                    rate_limited(exc)
+                    if isinstance(exc, ModelHTTPError | FallbackExceptionGroup)
+                    else None
                 )
-            break
-        except UsageLimitExceeded as exc:
-            raise BudgetExceeded(
-                f"вызов роли «{role}» превысил остаток токенов прогона: {exc}"
-            ) from exc
-        except (ModelHTTPError, FallbackExceptionGroup) as exc:
-            wait = rate_limited(exc)
-            if wait is None or attempt == cfg.defaults.rate_limit_retries:
+                if wait is not None and attempt < cfg.defaults.rate_limit_retries:
+                    log.info("llm %s: all models rate-limited, waiting %.0f s", role, wait)
+                    await asyncio.sleep(wait)
+                    waited += wait
+                    continue
+                if not given:  # what the failed call was billed still counts (audit P2-6)
+                    latency = int((time.perf_counter() - started - waited) * 1000)
+                    failed = _failed_stats(cfg, role, steps, list(messages), latency)
+                    if budget is not None:
+                        budget.add(failed)
+                    if on_call is not None:
+                        on_call(failed)
+                if isinstance(exc, UsageLimitExceeded):
+                    raise BudgetExceeded(
+                        f"вызов роли «{role}» превысил остаток токенов прогона: {exc}"
+                    ) from exc
                 raise
-            log.info("llm %s: all models rate-limited, waiting %.0f s", role, wait)
-            await asyncio.sleep(wait)
-            waited += wait
     latency_ms = int((time.perf_counter() - started - waited) * 1000)  # waits are not the model's
 
     step = _answered_by(steps, result.response.model_name)
@@ -286,6 +343,10 @@ async def structured[T](
         list_cost_usd=list_price,
         latency_ms=latency_ms,
         outcome="ok",
+        fallback=step != steps[0],
+        served_model=""
+        if result.response.model_name in (None, step.model)
+        else result.response.model_name,
     )
     if budget is not None:
         budget.add(stats)
