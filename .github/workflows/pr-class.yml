@@ -1,0 +1,66 @@
+# The PR class for auto-merge (CLAUDE.md «Кто мержит», author's decision 24.12): scripts/pr_class.py
+# reads the changed paths, the author and Dependabot's metadata, and fails while main is red or an
+# issue labelled merge-pause is open (except fix-main), or while an author-class PR has no
+# «Approved-by-author:» line. Required in the main ruleset. The script and its table are taken from
+# the base branch, so a PR cannot reclassify itself. pr-class-recheck.yml re-runs it on open PRs
+# when the pause or the colour of main changes.
+name: pr-class
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: pr-class-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-class:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: meta
+        if: github.event.pull_request.user.login == 'dependabot[bot]'
+        uses: dependabot/fetch-metadata@v2
+      - uses: astral-sh/setup-uv@v7
+      - name: class and gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BODY: ${{ github.event.pull_request.body }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          UPDATES: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/cls"
+          cls="$RUNNER_TEMP/cls"
+          # The classifier of the base branch; only the PR that introduces it runs its own copy.
+          if git cat-file -e "$BASE:scripts/pr_class.py" 2>/dev/null; then
+            git show "$BASE:scripts/pr_class.py" > "$cls/pr_class.py"
+            git show "$BASE:.github/pr-class.yml" > "$cls/pr-class.yml"
+          else
+            cp scripts/pr_class.py "$cls/pr_class.py"
+            cp .github/pr-class.yml "$cls/pr-class.yml"
+          fi
+          git diff --no-renames --name-only "$BASE...$HEAD" > "$cls/changed.txt"
+          printf '%s' "$BODY" > "$cls/body.md"
+          printf '%s' "$UPDATES" > "$cls/updates.json"
+          # The last ci run on main that finished and was not cancelled.
+          main_ci=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.conclusion != "cancelled")][0].conclusion // ""')
+          # An open issue (not a PR) labelled merge-pause pauses merges: an experiment run is going.
+          paused=$(gh api "repos/$REPO/issues?labels=merge-pause&state=open&per_page=20" \
+            --jq '[.[] | select(.pull_request == null)][0].title // ""')
+          uv run --no-project --with pyyaml python "$cls/pr_class.py" --rules "$cls/pr-class.yml" \
+            --files "$cls/changed.txt" --author "$AUTHOR" --updates "$cls/updates.json" \
+            --body "$cls/body.md" --labels "$LABELS" --main-ci "$main_ci" --paused "$paused"
