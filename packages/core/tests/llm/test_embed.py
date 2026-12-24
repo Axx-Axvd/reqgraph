@@ -82,3 +82,29 @@ def test_which_errors_pass_by_themselves() -> None:
     assert transient(ModelAPIError("m", "connection lost"))
     assert not transient(ModelHTTPError(400, "m"))
     assert not transient(ValueError("x"))
+
+
+class Counting(TestEmbeddingModel):
+    """Answers like the test model and keeps the size of every request."""
+
+    def __init__(self) -> None:
+        super().__init__(dimensions=2)
+        self.sizes: list[int] = []
+
+    async def embed(
+        self,
+        inputs: str | Sequence[str],
+        *,
+        input_type: object,
+        settings: EmbeddingSettings | None = None,
+    ) -> EmbeddingResult:
+        self.sizes.append(1 if isinstance(inputs, str) else len(inputs))
+        return await super().embed(inputs, input_type=input_type, settings=settings)  # type: ignore[arg-type]
+
+
+async def test_many_texts_go_in_requests_of_at_most_a_batch(tmp_path: Path) -> None:
+    """Polza.ai answers 503 to more than 100 inputs (24.12): 230 texts are three requests."""
+    model = Counting()
+    texts = [f"Требование {i}" for i in range(230)]
+    vectors = await embed(texts, model=model, model_id="x/y", cache=tmp_path)
+    assert model.sizes == [100, 100, 30] and len(vectors) == 230

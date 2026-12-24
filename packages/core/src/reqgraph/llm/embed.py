@@ -3,8 +3,10 @@
 Used by the recall metric (T-304) to find candidate matches between found and hidden requirements
 before the judge decides. Vectors are cached on disk by model and text: the same reference is
 embedded once, not on every run (free-tier limits). Keys never reach the cache or the log.
-A provider outage (5xx, 429, a lost connection) is waited out a few times: the run that needs the
-vectors has already paid for its interview (Polza.ai embeddings were down 40 minutes on 24.12).
+Texts go in requests of at most BATCH: Gemini takes 100 inputs a request, and Polza.ai answers a
+larger one with 503 (24.12: every dev-02 and dev-03 run of the dev matrix lost its metrics so). A
+provider's passing failure (5xx, 429, a lost connection) is waited out a few times: the run that
+needs the vectors has already paid for its interview.
 """
 
 import asyncio
@@ -25,8 +27,9 @@ from reqgraph.llm.router import api_key, base_url
 
 log = logging.getLogger(__name__)
 
-# Waits before each new attempt, seconds: about 16 minutes in all, shorter than a run's interview.
-RETRY_WAITS_S: tuple[float, ...] = (15, 30, 60, 120, 240, 480)
+BATCH = 100  # inputs per request: the Gemini API's limit for batch embeddings
+# Waits before each new attempt, seconds: about 4 minutes in all.
+RETRY_WAITS_S: tuple[float, ...] = (10, 30, 60, 120)
 
 
 def transient(exc: BaseException) -> bool:
@@ -35,6 +38,14 @@ def transient(exc: BaseException) -> bool:
         return False
     status = getattr(exc, "status_code", None)
     return status is None or status == 429 or status >= 500
+
+
+async def _embed_batches(model: EmbeddingModel, texts: list[str]) -> list[Sequence[float]]:
+    vectors: list[Sequence[float]] = []
+    for start in range(0, len(texts), BATCH):
+        result = await _embed_documents(model, texts[start : start + BATCH])
+        vectors += result.embeddings
+    return vectors
 
 
 async def _embed_documents(model: EmbeddingModel, texts: list[str]) -> EmbeddingResult:
@@ -87,9 +98,9 @@ async def embed(
     missing = [(k, t) for k, t in zip(keys, texts, strict=True) if k not in vectors]
     unique = list(dict(missing).items())
     if unique:
-        result = await _embed_documents(model, [t for _, t in unique])
+        embeddings = await _embed_batches(model, [t for _, t in unique])
         folder.mkdir(parents=True, exist_ok=True)
-        for (key, _), vector in zip(unique, result.embeddings, strict=True):
+        for (key, _), vector in zip(unique, embeddings, strict=True):
             vectors[key] = [float(x) for x in vector]
             (folder / f"{key}.json").write_text(json.dumps(vectors[key]), encoding="utf-8")
     return [vectors[k] for k in keys]
