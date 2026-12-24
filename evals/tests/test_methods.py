@@ -153,9 +153,11 @@ def test_the_matrix_refuses_test_scenarios_and_a_limit_over_5_dollars() -> None:
     from reqgraph_evals.cli import app
     from typer.testing import CliRunner
 
-    refused = CliRunner().invoke(app, ["matrix", "--scenarios", "test-01"])
+    refused = CliRunner().invoke(app, ["matrix", "--profile", "free", "--scenarios", "test-01"])
     assert refused.exit_code == 2 and "только в финальной матрице (S6)" in refused.output
-    costly = CliRunner().invoke(app, ["matrix", "--scenarios", "dev-01", "--max-usd", "6"])
+    costly = CliRunner().invoke(
+        app, ["matrix", "--profile", "free", "--scenarios", "dev-01", "--max-usd", "6"]
+    )
     assert costly.exit_code == 2 and "--allow-over-5" in costly.output
 
 
@@ -252,5 +254,16 @@ def test_the_matrix_refuses_an_unknown_it_level() -> None:
     from reqgraph_evals.cli import app
     from typer.testing import CliRunner
 
-    refused = CliRunner().invoke(app, ["matrix", "--scenarios", "dev-01", "--it-level", "5"])
+    refused = CliRunner().invoke(
+        app, ["matrix", "--profile", "free", "--scenarios", "dev-01", "--it-level", "5"]
+    )
     assert refused.exit_code == 2 and "0, 1, 2, 3 или persona" in refused.output
+
+
+def test_the_matrix_needs_a_profile() -> None:
+    """Author 24.12: without --profile the S6 matrix would silently go to other models."""
+    from reqgraph_evals.cli import app
+    from typer.testing import CliRunner
+
+    result = CliRunner().invoke(app, ["matrix", "--scenarios", "dev-01"])
+    assert result.exit_code == 2 and "--profile" in result.output

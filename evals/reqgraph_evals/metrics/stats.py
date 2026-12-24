@@ -32,16 +32,62 @@ Alternative = Literal["two-sided", "greater", "less"]
 CELL = ("scenario", "character", "it_level")  # one run of a method per cell and repeat
 
 
-def read_rows(paths: Iterable[Path]) -> list[dict[str, str]]:
-    """Rows of one or more results-*.csv, without the runs that failed or were not started."""
+LIMIT_SPENT = "лимит $ запуска исчерпан"  # harness.LIMIT_SPENT: not started, not a result
+FAILED = "_failed"  # marks a run that failed after the interview began: its metrics count as 0
+
+
+@dataclass(frozen=True)
+class Selection:
+    """Which runs of the files enter the analysis, and why the rest did not (plan, section 4)."""
+
+    rows: list[dict[str, str]]
+    failed_as_zero: int  # failed after the first question: metric 0, it is the method's failure
+    restart: int  # failed before the first question (provider): to be run again, left out
+    not_started: int  # the launch's $ limit was spent
+    fallback_left_out: int  # a reserve model answered and the analysis runs without such runs
+
+
+def select(
+    paths: Iterable[Path], *, failed: Literal["zero", "drop"] = "zero", fallback: bool = True
+) -> Selection:
+    """Runs of one or more results-*.csv by the rule of the analysis plan (author, 24.12):
+    - a run that failed after the interview began counts with its metrics at 0 (``failed="zero"``),
+      or is left out (``"drop"``, the sensitivity check);
+    - a run that failed before the first question is a provider failure: left out, to be restarted;
+    - a run not started because of the $ limit is left out;
+    - ``fallback=False`` leaves out runs where a reserve model answered (ADR-017, sensitivity)."""
     rows: list[dict[str, str]] = []
+    zero = restart = not_started = reserve = 0
     for path in paths:
         with path.open(encoding="utf-8") as fh:
-            rows += [r for r in csv.DictReader(fh) if not r.get("error")]
-    return rows
+            for r in csv.DictReader(fh):
+                error = r.get("error") or ""
+                if error.startswith(LIMIT_SPENT):
+                    not_started += 1
+                    continue
+                if not fallback and int(r.get("fallback_calls") or 0) > 0:
+                    reserve += 1
+                    continue
+                if error:
+                    if int(r.get("turns") or 0) == 0:
+                        restart += 1
+                        continue
+                    if failed == "drop":
+                        continue
+                    zero += 1
+                    r = {**r, FAILED: "1"}
+                rows.append(r)
+    return Selection(rows, zero, restart, not_started, reserve)
+
+
+def read_rows(paths: Iterable[Path]) -> list[dict[str, str]]:
+    """Runs of the files by the plan's main rule (see `select`)."""
+    return select(paths).rows
 
 
 def _value(row: Mapping[str, str], metric: str) -> float | None:
+    if row.get(FAILED):
+        return 0.0
     text = row.get(metric, "")
     return float(text) if text not in ("", None) else None
 
@@ -341,3 +387,16 @@ def markdown(comparisons: Sequence[Comparison]) -> str:
             f"| {c.p:.4f} | {c.p_holm:.4f} |"
         )
     return "\n".join(lines) + "\n"
+
+
+def selection_markdown(chosen: Selection, *, failed: str = "zero") -> str:
+    zero = (
+        f"упали после начала интервью и вошли с метрикой 0 — {chosen.failed_as_zero}"
+        if failed == "zero"
+        else "упавшие после начала интервью не вошли (проверка устойчивости)"
+    )
+    return (
+        f"\nПрогонов в анализе: {len(chosen.rows)}; {zero}; упали до первого вопроса (перезапуск) "
+        f"— {chosen.restart}; не начаты из-за лимита $ — {chosen.not_started}; без прогонов с "
+        f"запасной моделью — {chosen.fallback_left_out}.\n"
+    )
