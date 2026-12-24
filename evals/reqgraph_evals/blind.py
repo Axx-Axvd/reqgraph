@@ -350,6 +350,14 @@ def agree(
         s = [v for v in (_score(first[code], kept), _score(second[code], kept)) if v is not None]
         if s:
             scores[code] = round(sum(s) / len(s), 4)
+    by_code_criterion: dict[str, dict[str, float]] = {}
+    for c in CRITERIA:
+        for code in codes:
+            s = [
+                v for v in (_score(first[code], (c,)), _score(second[code], (c,))) if v is not None
+            ]
+            if s:
+                by_code_criterion.setdefault(c, {})[code] = round(sum(s) / len(s), 4)
     return {
         "processes": len(codes),
         "pairs": len(x),
@@ -362,45 +370,56 @@ def agree(
         "by_criterion": by_criterion,
         "dropped": dropped,
         "scores": scores,
+        "criterion_scores": by_code_criterion,  # per criterion: code → mean of the raters, 0…1
     }
 
 
-def read_key(key: Path) -> dict[str, str]:
-    """code → method, from the key opened after both ratings are handed in."""
+def read_key(key: Path) -> dict[str, tuple[str, str]]:
+    """code → (method, run), from the key opened after both ratings are handed in."""
     with key.open(encoding="utf-8", newline="") as fh:
-        return {r["code"]: r["method"] for r in csv.DictReader(fh)}
+        return {r["code"]: (r["method"], r["run"]) for r in csv.DictReader(fh)}
 
 
 def compare(
     scores: Mapping[str, float],
-    methods_of: Mapping[str, str],
+    key: Mapping[str, tuple[str, str]],
     *,
     methods: tuple[str, str] = ("M1", "B2"),
     repeats: int = 10_000,
     seed: int = SEED,
 ) -> dict[str, Any]:
     """The difference of means first − second over the processes' scores with a 95% bootstrap
-    interval by processes (resampled within each method, as the package holds 15 of each). The test
-    and its correction come from the analysis plan (T-614), not from here."""
-    groups = {m: [v for code, v in scores.items() if methods_of.get(code) == m] for m in methods}
-    if not all(groups.values()):
-        empty = [m for m, values in groups.items() if not values]
+    interval by runs: up to two processes come from one run and are not independent, so a bootstrap
+    sample draws a method's runs with replacement and takes all their processes (the author's
+    decision of 24.12). The test and its correction come from the analysis plan (T-614)."""
+    runs: dict[str, dict[str, list[float]]] = {m: {} for m in methods}
+    for code, value in scores.items():
+        method, run = key.get(code, ("", ""))
+        if method in runs:
+            runs[method].setdefault(run, []).append(value)
+    if not all(runs.values()):
+        empty = [m for m, by_run in runs.items() if not by_run]
         raise ValueError(f"нет оценённых процессов метода: {', '.join(empty)}")
 
     def mean(values: Sequence[float]) -> float:
         return sum(values) / len(values)
 
-    first, second = (groups[m] for m in methods)
+    pooled = {m: [v for values in by_run.values() for v in values] for m, by_run in runs.items()}
+    clusters = {m: [by_run[r] for r in sorted(by_run)] for m, by_run in runs.items()}
     rnd = random.Random(seed)
-    boot = [
-        mean([rnd.choice(first) for _ in first]) - mean([rnd.choice(second) for _ in second])
-        for _ in range(repeats)
-    ]
+
+    def draw(method: str) -> float:
+        chosen = [rnd.choice(clusters[method]) for _ in clusters[method]]
+        return mean([v for values in chosen for v in values])
+
+    first, second = methods
+    boot = [draw(first) - draw(second) for _ in range(repeats)]
     low, high = _interval(boot)
     return {
-        "n": {m: len(groups[m]) for m in methods},
-        "mean": {m: round(mean(groups[m]), 4) for m in methods},
-        "difference": round(mean(first) - mean(second), 4),
+        "n": {m: len(pooled[m]) for m in methods},
+        "runs": {m: len(clusters[m]) for m in methods},
+        "mean": {m: round(mean(pooled[m]), 4) for m in methods},
+        "difference": round(mean(pooled[first]) - mean(pooled[second]), 4),
         "low": low,
         "high": high,
     }
