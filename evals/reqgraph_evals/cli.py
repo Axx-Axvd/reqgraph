@@ -1,6 +1,5 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | blind | stats | label | agreement | human |
-pure``."""
+scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure``."""
 
 import asyncio
 import json
