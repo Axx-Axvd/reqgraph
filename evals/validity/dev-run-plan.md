@@ -64,7 +64,8 @@ Polza.ai по рублёвым ценам из разбора 24.12 выходи
 ## После прогона
 
 1. Архив проектов: `uv run reqgraph-evals archive results-…-dev-shared --to /mnt/project-files/s6/runs`
-   (zip в общую папку проекта, sha256 — в `results-<имя>.md`).
+   (zip в общую папку проекта, sha256 — в `results-<имя>.md`), затем копия архива в GitHub Release
+   `runs-<имя>` (команда — `s6-readiness.md`, п. 2).
 2. `results-*.csv`, `.md`, пары и диалоги — в git отдельным коммитом.
 3. Дальше офлайн и без денег: `blind build` (T-613), `judge-check full-build` (T-608), сводка
    `recall_k*` и `reqgraph-evals stats compare` на dev (T-612).

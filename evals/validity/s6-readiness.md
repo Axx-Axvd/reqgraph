@@ -56,8 +56,16 @@ T-613 (~$1,5). Имя модели, которое отдаёт провайде
 ### 2. Хранение проектов прогонов — решено 24.12
 
 После каждого запуска: `uv run reqgraph-evals archive <results-…> --to /mnt/project-files/s6/runs`
-— zip в общей папке проекта, sha256 — строкой в `results-<имя>.md`. Копия архива в GitHub Release с
-тегом запуска — по желанию автора.
+— zip в общей папке проекта, sha256 — строкой в `results-<имя>.md`. Затем копия архива в GitHub
+Release с тегом запуска (решение автора 24.12): папка проекта — рабочая копия, Release — та, что
+переживёт проект.
+
+```
+gh api repos/Axx-Axvd/reqgraph/releases -f tag_name=runs-<имя> -f name="Проекты прогонов <имя>" \
+  -f target_commitish=main -F prerelease=true --jq .upload_url
+curl -X POST -H "Content-Type: application/zip" --data-binary @<архив>.zip \
+  "https://uploads.github.com/repos/Axx-Axvd/reqgraph/releases/<id>/assets?name=<имя>.zip"
+```
 
 ### 3. Доступ матрицы к test-сценариям (для T-602) — решено 24.12: закрыт до T-602
 
