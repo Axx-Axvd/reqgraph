@@ -108,7 +108,8 @@ class Result:
     models: str = ""
     temperature: float = 0.0
     sim_temperature: float = 0.0
-    seed: int | None = None
+    seed: int | None = None  # the simulator's seed (42 + repeat)
+    llm_seed: int | None = None  # the seed sent to the models that accept one
     prompt_hashes: str = ""
     package_version: str = ""
     judge_model: str = ""
@@ -144,6 +145,10 @@ class Result:
     it_level: str = "3"  # T-316: the client's IT level, 0-3 or «persona»
     not_understood: int = 0  # answers «I do not understand» (T-316)
     llm_calls: int = 0  # the run and the judge
+    fallback_calls: int = 0  # answered by a reserve model, the judge included (ADR-017)
+    failed_calls: int = 0  # gave up after retries; billed tokens are in the cost
+    llm_failed: int = 0  # Analyst passes skipped because every model failed
+    stops: str = ""  # reason@node of early stops (budget@analyst)
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float = 0.0
@@ -189,7 +194,12 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
         async def judge(reference: str, candidates: list[str]) -> Verdict:
             prompt = judge_prompt().render(reference=reference, candidates=candidates)
             verdict, stats = await structured(
-                "judge", prompt, Verdict, profile=self.profile, model=self.judge_model
+                "judge",
+                prompt,
+                Verdict,
+                profile=self.profile,
+                model=self.judge_model,
+                on_call=lambda s: calls.append(s) if s.outcome == "failed" else None,
             )
             calls.append(stats)
             return verdict
@@ -418,15 +428,20 @@ def _result(
         temperature=row.temperature,
         sim_temperature=row.sim_temperature,
         seed=row.seed,
-        prompt_hashes=row.prompt_hashes,
+        llm_seed=row.llm_seed,
+        prompt_hashes=_with_judge_prompt(row.prompt_hashes, bool(judge)),
         package_version=row.package_version or version("reqgraph"),
-        judge_model=judge[0].provider + "/" + judge[0].model if judge else "",
+        judge_model=interview.models_of([asdict(s) for s in judge]).removeprefix("judge="),
         embedding_model=collected.embedding_model,
         turns=row.turns,
         end=row.end,
         it_level=row.it_level,
         not_understood=row.not_understood,
         llm_calls=row.llm_calls + len(judge),
+        fallback_calls=row.fallback_calls + sum(s.fallback for s in judge),
+        failed_calls=row.failed_calls + sum(s.outcome == "failed" for s in judge),
+        llm_failed=row.llm_failed,
+        stops=row.stops,
         input_tokens=row.input_tokens + sum(s.input_tokens for s in judge),
         output_tokens=row.output_tokens + sum(s.output_tokens for s in judge),
         cost_usd=round(row.cost_usd + sum(s.cost_usd for s in judge), 6),
@@ -448,6 +463,14 @@ def _result(
     if row.turns:
         result.recall_per_10q = round(result.matched / row.turns * 10, 3)
     return result
+
+
+def _with_judge_prompt(hashes: str, judged: bool) -> str:
+    """The run's prompt hashes and, if the judge was asked, its template (audit P1-4)."""
+    if not judged:
+        return hashes
+    prompt = judge_prompt()
+    return "; ".join(filter(None, [hashes, f"{prompt.name}={prompt.hash}"]))
 
 
 def write_results(results: Sequence[Result], path: Path) -> None:
