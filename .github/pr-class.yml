@@ -1,8 +1,10 @@
 # Классы PR для auto-merge (решение автора 24.12, CLAUDE.md «Кто мержит»). Читает scripts/pr_class.py.
-# Шаблоны путей: * — внутри одного каталога, ** — через каталоги. Порядок важен только внутри файла:
+# Шаблоны путей: * — внутри одного каталога, ** — через каталоги. Порядок не важен:
 # если хоть один файл PR попал в author, весь PR — author; файл, не попавший ни в один список, — тоже author.
 author:
-  # эксперимент
+  # эксперимент (правила решения и итоги замеров записаны в backlog и journal)
+  - docs/backlog.md
+  - docs/journal.md
   - evals/validity/**
   - evals/scenarios/**
   - evals/reqgraph_evals/**
@@ -35,6 +37,8 @@ author:
   - "**/Dockerfile"
   - "**/vercel.json"
   - .github/**
+  - scripts/pr_class.py  # сам классификатор
+  - scripts/tests/test_pr_class.py
   - LICENSE
 docs:
   - docs/**
@@ -53,6 +57,12 @@ code:
   - apps/web/**
   - scripts/**
 dependabot:
+  # PR Dependabot сливается сам, только если меняет лишь эти файлы (обновления Actions — к автору).
+  files:
+    - "**/pyproject.toml"
+    - uv.lock
+    - "**/package.json"
+    - pnpm-lock.yaml
   # Обновления, которые сливает только автор, даже если это patch или minor.
   author_dependencies:
     - pm4py  # GPL и вес образа на Render Free

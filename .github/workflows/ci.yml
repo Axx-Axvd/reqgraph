@@ -1,7 +1,8 @@
 # CI: ruff, mypy, pytest (no network), web lint and build, migrations + RLS tests, the web e2e.
 # Runs on every push and PR. A PR that changes only documentation (docs/, evals/reports/, *.md in the
-# root) skips the jobs; Windows runs on pushes to main, not on every PR (author's decision 23.11).
-# Branch protection for main requires the single aggregate check "ci" (see the last job).
+# root) skips the jobs. Windows runs on every PR with code too, so a Windows-only failure stops the PR,
+# not main (author's decision 24.12, after #174). Runs on main are never cancelled: each merge is
+# checked. The main ruleset requires the aggregate check "ci" (the last job) and "pr-class".
 name: ci
 
 on:
@@ -33,7 +34,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          files=$(git diff --name-only "$BASE...$HEAD")
+          files=$(git diff --no-renames --name-only "$BASE...$HEAD")
           echo "$files"
           other=$(echo "$files" | grep -Ev '^(docs/|evals/reports/|[^/]+\.md$|\.github/pull_request_template\.md$)' || true)
           if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi

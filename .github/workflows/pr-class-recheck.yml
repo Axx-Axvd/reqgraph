@@ -1,0 +1,36 @@
+# Re-runs the last pr-class check of every open PR when a merge pause starts or ends (an issue
+# labelled merge-pause) or when ci on main finishes, so a PR that went green before cannot merge
+# during a pause or onto a red main (CLAUDE.md «Кто мержит»).
+name: pr-class-recheck
+
+on:
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+concurrency:
+  group: pr-class-recheck
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    if: github.event_name == 'workflow_run' || contains(github.event.issue.labels.*.name, 'merge-pause') || github.event.label.name == 'merge-pause'
+    runs-on: ubuntu-latest
+    steps:
+      - name: re-run pr-class on open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for sha in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.sha'); do
+            run=$(gh api "repos/$REPO/actions/workflows/pr-class.yml/runs?head_sha=$sha&per_page=1" \
+              --jq '.workflow_runs[0].id // empty')
+            if [ -n "$run" ]; then gh api -X POST "repos/$REPO/actions/runs/$run/rerun" || true; fi
+          done

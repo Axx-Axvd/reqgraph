@@ -3,7 +3,8 @@
 The class comes from the changed paths and the PR author, never from the PR author's own say:
 
 - ``auto-docs`` and ``auto-code`` merge on green CI (code also after the qa-reviewer verdict);
-- ``auto-deps`` is a Dependabot patch or minor update (a 0.x minor counts as major);
+- ``auto-deps`` is a Dependabot PR where every update is a patch or a minor (a 0.x minor counts
+  as major) and only manifests and lock files change;
 - ``author`` needs the author's decision: a line ``Approved-by-author: <link>`` in the PR body.
 
 The rules live in ``.github/pr-class.yml``. The gate also fails while the last finished ``ci``
@@ -12,8 +13,8 @@ going), unless the PR has the ``fix-main`` label. Run in CI by
 ``.github/workflows/pr-class.yml``:
 
     uv run --no-project --with pyyaml python scripts/pr_class.py --files changed.txt \
-        --author <login> [--update-type version-update:semver-minor] [--prev-version 1.2.3] \
-        [--dependencies a,b] [--body body.md] [--labels a,b] [--main-ci success]
+        --author <login> [--updates updates.json] [--body body.md] [--labels a,b] \
+        [--main-ci success] [--paused <issue title>] [--rules pr-class.yml]
 
 Prints the verdict in Russian (also to $GITHUB_STEP_SUMMARY when set). Exit code 1 when blocked.
 """
@@ -21,6 +22,7 @@ Prints the verdict in Russian (also to $GITHUB_STEP_SUMMARY when set). Exit code
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -71,12 +73,10 @@ def classify(
     files: list[str],
     author: str,
     rules: dict[str, Any],
-    update_type: str = "",
-    prev_version: str = "",
-    dependencies: list[str] | None = None,
+    updates: list[dict[str, Any]] | None = None,
 ) -> Verdict:
     if author == DEPENDABOT:
-        return _classify_dependabot(rules, update_type, prev_version, dependencies or [])
+        return _classify_dependabot(files, rules, updates or [])
     author_files = [f for f in files if matches(f, rules["author"])]
     unknown = [
         f
@@ -94,19 +94,35 @@ def classify(
 
 
 def _classify_dependabot(
-    rules: dict[str, Any], update_type: str, prev_version: str, dependencies: list[str]
+    files: list[str], rules: dict[str, Any], updates: list[dict[str, Any]]
 ) -> Verdict:
-    listed = set(rules.get("dependabot", {}).get("author_dependencies", []))
-    held = sorted(listed.intersection(dependencies))
-    if held:
-        return Verdict("author", [f"зависимость только с решением автора: {', '.join(held)}"])
-    if update_type.endswith("semver-patch"):
-        return Verdict("auto-deps", ["Dependabot, patch"])
-    if update_type.endswith("semver-minor"):
-        if prev_version.startswith("0."):
-            return Verdict("author", [f"Dependabot, minor у версии {prev_version} — по сути мажор"])
-        return Verdict("auto-deps", ["Dependabot, minor"])
-    return Verdict("author", [f"Dependabot, {update_type or 'тип обновления неизвестен'}"])
+    """Every update must be a patch or a minor (not of a 0.x version), and every changed file a
+    manifest or a lock file: a bump of a GitHub Action edits .github/workflows and goes to the
+    author, and so does anything pushed into a Dependabot branch by hand."""
+    conf = rules.get("dependabot", {})
+    other = [f for f in files if not matches(f, conf.get("files", []))]
+    if other:
+        return Verdict("author", [f"Dependabot меняет не только манифесты: {f}" for f in other[:5]])
+    if not updates:
+        return Verdict("author", ["Dependabot: нет данных об обновлениях"])
+    held = set(conf.get("author_dependencies", []))
+    reasons: list[str] = []
+    for u in updates:
+        name = str(u.get("dependencyName", "?"))
+        kind = str(u.get("updateType") or "")
+        prev = str(u.get("prevVersion") or "")
+        if name in held:
+            return Verdict("author", [f"{name}: зависимость только с решением автора"])
+        if kind.endswith("semver-patch"):
+            reasons.append(f"{name}: patch")
+        elif kind.endswith("semver-minor") and prev and not prev.startswith("0."):
+            reasons.append(f"{name}: minor")
+        elif kind.endswith("semver-minor"):
+            why = f"minor у версии {prev} — по сути мажор" if prev else "minor, версия неизвестна"
+            return Verdict("author", [f"{name}: {why}"])
+        else:
+            return Verdict("author", [f"{name}: {kind or 'тип обновления неизвестен'}"])
+    return Verdict("auto-deps", reasons[:5])
 
 
 def gate(verdict: Verdict, body: str, labels: list[str], main_ci: str, paused: str = "") -> Verdict:
@@ -140,9 +156,9 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--files", type=Path, required=True, help="changed paths, one per line")
     p.add_argument("--author", required=True)
-    p.add_argument("--update-type", default="")
-    p.add_argument("--prev-version", default="")
-    p.add_argument("--dependencies", default="", help="comma-separated dependency names")
+    p.add_argument(
+        "--updates", type=Path, help="Dependabot updates: fetch-metadata updated-dependencies-json"
+    )
     p.add_argument("--body", type=Path, help="PR body")
     p.add_argument("--labels", default="")
     p.add_argument("--main-ci", default="")
@@ -153,7 +169,10 @@ def main(argv: list[str] | None = None) -> int:
     rules = yaml.safe_load(a.rules.read_text(encoding="utf-8"))
     files = [f.strip() for f in a.files.read_text(encoding="utf-8").splitlines() if f.strip()]
     body = a.body.read_text(encoding="utf-8") if a.body and a.body.exists() else ""
-    verdict = classify(files, a.author, rules, a.update_type, a.prev_version, _csv(a.dependencies))
+    updates: list[dict[str, Any]] = []
+    if a.updates and a.updates.exists() and a.updates.read_text(encoding="utf-8").strip():
+        updates = json.loads(a.updates.read_text(encoding="utf-8"))
+    verdict = classify(files, a.author, rules, updates)
     verdict = gate(verdict, body, _csv(a.labels), a.main_ci, a.paused)
     text = report(verdict)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]

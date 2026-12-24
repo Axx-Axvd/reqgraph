@@ -29,6 +29,7 @@ def cls(files: list[str], author: str = "Axx-Axvd", **kw: str) -> str:
         ("**/prompts/**", "packages/core/src/reqgraph/agents/prompts/analyst/system.md", True),
         ("**/pyproject.toml", "pyproject.toml", True),
         ("**/pyproject.toml", "apps/api/pyproject.toml", True),
+        ("scripts/**", "scripts/tests/test_x.py", True),
         ("CLAUDE.md", "docs/CLAUDE.md", False),
     ],
 )
@@ -37,14 +38,14 @@ def test_globs_keep_star_inside_one_directory(pattern: str, path: str, hit: bool
 
 
 def test_documents_only_are_auto_docs() -> None:
-    assert cls(["docs/backlog.md", "CHANGELOG.md", "apps/web/README.md"]) == "auto-docs"
+    assert cls(["docs/setup/deploy.md", "CHANGELOG.md", "apps/web/README.md"]) == "auto-docs"
 
 
 def test_ordinary_code_with_docs_is_auto_code() -> None:
     files = [
         "packages/core/src/reqgraph/checks/sch.py",
         "packages/core/tests/checks/test_sch.py",
-        "docs/journal.md",
+        "docs/setup/deploy.md",
     ]
     assert cls(files) == "auto-code"
 
@@ -69,7 +70,7 @@ def test_ordinary_code_with_docs_is_auto_code() -> None:
     ],
 )
 def test_one_author_file_makes_the_whole_pr_author(path: str) -> None:
-    assert cls(["docs/journal.md", "scripts/doctor.py", path]) == "author"
+    assert cls(["docs/setup/deploy.md", "scripts/doctor.py", path]) == "author"
 
 
 def test_a_path_missing_from_the_table_is_author() -> None:
@@ -86,22 +87,52 @@ def test_pr_174_would_be_author() -> None:
     assert cls(files) == "author"
 
 
+MANIFESTS = ["packages/core/pyproject.toml", "uv.lock"]
+
+
+def dep(name: str, kind: str, prev: str) -> dict[str, str]:
+    return {
+        "dependencyName": name,
+        "updateType": f"version-update:semver-{kind}",
+        "prevVersion": prev,
+    }
+
+
 @pytest.mark.parametrize(
-    ("update_type", "prev", "deps", "expected"),
+    ("updates", "expected"),
     [
-        ("version-update:semver-patch", "3.3.7", "psycopg", "auto-deps"),
-        ("version-update:semver-minor", "22.20.5", "@types/node", "auto-deps"),
-        ("version-update:semver-minor", "0.13.5", "uv-build", "author"),
-        ("version-update:semver-major", "2.121.0", "supabase", "author"),
-        ("version-update:semver-patch", "2.7.23.11", "pm4py", "author"),
-        ("", "", "", "author"),
+        ([dep("psycopg", "patch", "3.3.7")], "auto-deps"),
+        ([dep("@types/node", "minor", "22.20.5")], "auto-deps"),
+        ([dep("uv-build", "minor", "0.13.5")], "author"),
+        ([dep("supabase", "major", "2.121.0")], "author"),
+        ([dep("pm4py", "patch", "2.7.23.11")], "author"),
+        ([dep("ruff", "patch", "0.17.8"), dep("x", "minor", "")], "author"),
+        ([dep("httpx", "minor", "1.2.0"), dep("anyio", "minor", "0.9.1")], "author"),
+        ([], "author"),
     ],
 )
-def test_dependabot_by_update_type(update_type: str, prev: str, deps: str, expected: str) -> None:
-    verdict = pr_class.classify(
-        [".github/workflows/ci.yml", "uv.lock"], "dependabot[bot]", RULES, update_type, prev, [deps]
-    )
-    assert verdict.pr_class == expected
+def test_dependabot_by_every_update(updates: list[dict[str, str]], expected: str) -> None:
+    assert pr_class.classify(MANIFESTS, "dependabot[bot]", RULES, updates).pr_class == expected
+
+
+def test_a_dependabot_actions_bump_edits_workflows_and_goes_to_the_author() -> None:
+    updates = [dep("actions/checkout", "minor", "7.0.0")]
+    verdict = pr_class.classify([".github/workflows/ci.yml"], "dependabot[bot]", RULES, updates)
+    assert verdict.pr_class == "author"
+
+
+def test_a_file_pushed_by_hand_into_a_dependabot_branch_goes_to_the_author() -> None:
+    updates = [dep("psycopg", "patch", "3.3.7")]
+    files = [*MANIFESTS, "scripts/doctor.py"]
+    assert pr_class.classify(files, "dependabot[bot]", RULES, updates).pr_class == "author"
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["scripts/pr_class.py", "scripts/tests/test_pr_class.py", "docs/backlog.md", "docs/journal.md"],
+)
+def test_the_classifier_and_the_experiment_records_are_author(path: str) -> None:
+    assert cls([path]) == "author"
 
 
 def test_author_class_needs_the_approval_line() -> None:
@@ -137,3 +168,16 @@ def test_a_merge_pause_stops_everything_but_fix_main() -> None:
     assert not pr_class.gate(
         pr_class.Verdict("auto-docs"), "", ["fix-main"], "success", "dev-прогон"
     ).blocked
+
+
+def test_main_reads_dependabot_updates_from_json(tmp_path: Path) -> None:
+    import json
+
+    files = tmp_path / "files.txt"
+    files.write_text("uv.lock\n", encoding="utf-8")
+    updates = tmp_path / "updates.json"
+    updates.write_text(json.dumps([dep("psycopg", "patch", "3.3.7")]), encoding="utf-8")
+    args = ["--files", str(files), "--author", "dependabot[bot]", "--updates", str(updates)]
+    assert pr_class.main(args) == 0
+    updates.write_text("", encoding="utf-8")
+    assert pr_class.main(args) == 1
