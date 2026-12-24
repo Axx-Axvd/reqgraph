@@ -1,5 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure``."""
+scenarios | interview | metrics | matrix | budget | blind | stats | label | agreement | human |
+pure``."""
 
 import asyncio
 import json
@@ -586,6 +587,112 @@ def blind_agree_cmd(
         f"По пунктам: {per}. Мера годится для H2 и H3 (нижняя граница ≥ 0,4): {usable}.\n"
     )
     (REPORTS / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+stats_app = typer.Typer(
+    no_args_is_help=True,
+    help="Статистика сравнения методов (T-614): тест по сценариям, размер эффекта, Холм, мощность.",
+)
+app.add_typer(stats_app, name="stats")
+ResultFiles = Annotated[
+    list[Path], typer.Argument(help="results-*.csv одной матрицы", exists=True, dir_okay=False)
+]
+
+
+def _tests(items: list[str]) -> list[tuple[str, str, str, str]]:
+    plan = []
+    for item in items:
+        parts = item.split(":")
+        if len(parts) != 4 or not all(parts):
+            typer.echo(f"--test {item}: нужно гипотеза:метрика:a:b, например H1:recall_k12:M2:B3")
+            raise typer.Exit(2)
+        plan.append((parts[0], parts[1], parts[2], parts[3]))
+    return plan
+
+
+@stats_app.command("compare")
+def stats_compare_cmd(
+    results: ResultFiles,
+    test: Annotated[
+        list[str], typer.Option(help="гипотеза:метрика:a:b, можно несколько; Холм — по всем")
+    ],
+    alternative: Annotated[
+        str, typer.Option(help="two-sided, greater (a > b) или less — по плану анализа")
+    ] = "two-sided",
+    name: Annotated[str, typer.Option(help="имя отчёта: stats-<имя>.csv и .md")] = "",
+) -> None:
+    """Сравнить методы по сценариям: Wilcoxon по средним сценария, разница с интервалом, Холм."""
+    from reqgraph_evals.metrics import stats
+
+    if alternative not in ("two-sided", "greater", "less"):
+        typer.echo("--alternative: two-sided, greater или less", err=True)
+        raise typer.Exit(2)
+    rows = stats.read_rows(results)
+    try:
+        out = stats.compare(rows, _tests(test), alternative=alternative)  # type: ignore[arg-type]
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    text = stats.markdown(out)
+    if name:
+        stats.write(stats.as_rows(out), REPORTS / f"stats-{name}.csv")
+        (REPORTS / f"stats-{name}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+@stats_app.command("power")
+def stats_power_cmd(
+    results: ResultFiles,
+    metric: Annotated[str, typer.Option(help="колонка results-*.csv")] = "recall",
+    a: Annotated[str, typer.Option(help="метод a")] = "M2",
+    b: Annotated[str, typer.Option(help="метод b")] = "B3",
+    scenarios: Annotated[int, typer.Option(min=6, help="сценариев в матрице")] = 12,
+    runs: Annotated[int, typer.Option(min=1, help="пар прогонов a и b на сценарий")] = 3,
+    alpha: Annotated[float, typer.Option(help="уровень значимости одного теста")] = 0.05,
+    alternative: Annotated[str, typer.Option(help="two-sided, greater или less")] = "two-sided",
+    name: Annotated[str, typer.Option(help="имя отчёта: power-<имя>.md")] = "",
+) -> None:
+    """Мощность до матрицы: разброс по dev-прогонам и наименьшая обнаружимая разница при 80%."""
+    from reqgraph_evals.metrics import stats
+
+    if alternative not in ("two-sided", "greater", "less"):
+        typer.echo("--alternative: two-sided, greater или less", err=True)
+        raise typer.Exit(2)
+    alt = cast("stats.Alternative", alternative)
+    sp = stats.spread(stats.read_rows(results), metric, a, b)
+    lines = [
+        f"# Мощность: {metric}, {a} − {b} (T-614)",
+        "",
+        f"Источник: {', '.join(p.name for p in results)}. Сценариев с обоими методами: "
+        f"{sp.scenarios}, пар прогонов (тот же сценарий, характер, уровень ИТ, повтор) на "
+        f"сценарий в среднем {sp.cells_per_scenario:.1f}.",
+        f"Разброс разницы методов в одной паре sigma = {sp.sigma:.3f}; разброс разницы "
+        f"между сценариями сверх шума tau = {sp.tau:.3f} (наблюдаемое sd разницы "
+        f"{sp.observed_gap_sd:.3f}; по {sp.scenarios} сценариям — грубая оценка).",
+        "",
+        f"Матрица: {scenarios} сценариев × {runs} пар прогонов, Wilcoxon по средним сценария, "
+        f"alpha = {alpha}, {alternative}. Наименьшая разница с мощностью 80%:",
+        "",
+        "| tau | наименьшая разница |",  # «осторожно»: 2 × tau или sd разницы, что больше
+        "|---|---|",
+    ]
+    wide = max(2 * sp.tau, sp.observed_gap_sd)  # with 3 dev scenarios tau can come out as 0
+    for label, tau in (("0", 0.0), ("оценка", sp.tau), ("осторожно", wide)):
+        mde = stats.min_detectable(
+            sigma=sp.sigma,
+            tau=tau,
+            scenarios=scenarios,
+            runs=runs,
+            alpha=alpha,
+            alternative=alt,
+        )
+        lines.append(
+            f"| {label} ({tau:.3f}) | {'не достигается до 0.5' if mde is None else f'{mde:.2f}'} |"
+        )
+    text = "\n".join(lines) + "\n"
+    if name:
+        (REPORTS / f"power-{name}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 
 
