@@ -1,5 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure``."""
+scenarios | interview | metrics | matrix | budget | blind | judge-check | label | agreement |
+human | pure``."""
 
 import asyncio
 import json
@@ -670,6 +671,125 @@ def blind_compare_cmd(
         )
     )
     (out / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+judge_app = typer.Typer(
+    no_args_is_help=True,
+    help="Проверка судьи (T-608): слепой пакет для двух разметчиков, согласие и правило решения.",
+)
+app.add_typer(judge_app, name="judge-check")
+JUDGE = REPORTS.parent / "validity" / "judge"
+JUDGE_FULL = REPORTS.parent / "validity" / "judge-full"
+
+
+@judge_app.command("build")
+def judge_build_cmd(
+    pairs: Annotated[
+        Path, typer.Option(help="пары судьи сохранённой dev-матрицы", exists=True, dir_okay=False)
+    ] = REPORTS / "labels" / "pairs-results-2026-11-05-cheap-dev-v1-cheap.csv",
+    per_method: Annotated[int, typer.Option(min=1, help="эталонов от метода")] = 40,
+) -> None:
+    """Собрать package.md, package.json и labels-template.csv в evals/validity/judge; ключ — в
+    .key.csv рядом (в .gitignore, не открывать до конца разметки). Без сети и без LLM."""
+    from reqgraph_evals import judgecheck
+
+    keys = judgecheck.build(pairs, JUDGE, JUDGE / ".key.csv", per_method=per_method)
+    typer.echo(f"эталонов в пакете: {len(keys)} -> {JUDGE / 'package.md'}")
+
+
+@judge_app.command("full-build")
+def judge_full_build_cmd(
+    pairs: Annotated[Path, typer.Option(help="пары судьи этих прогонов", exists=True)],
+    runs: Annotated[
+        Path,
+        typer.Option(help="проекты прогонов: <метод>/<случай>/", exists=True, file_okay=False),
+    ],
+    per_method: Annotated[int, typer.Option(min=1, help="эталонов от метода")] = 8,
+) -> None:
+    """Пакет «совпадение во всём списке»: эталон и все требования итогового графа, в
+    evals/validity/judge-full; ключ — в .key.csv рядом. Нужны сохранённые проекты прогонов."""
+    from reqgraph.graph.store import FileStore
+
+    from reqgraph_evals import judgecheck
+    from reqgraph_evals.metrics.recall import found_requirements
+
+    def hidden(scenario: str) -> list[tuple[str, str]]:
+        sc = scenario_files.load_scenario(scenario)  # a test scenario raises: it stays sealed
+        return [(h.id, h.statement) for h in sc.hidden.requirements]
+
+    def found(project: Path) -> list[tuple[str, str]]:
+        return [(f.id, f.text) for f in found_requirements(FileStore(project).load().graph)]
+
+    keys = judgecheck.build_full(
+        pairs,
+        runs,
+        JUDGE_FULL,
+        JUDGE_FULL / ".key.csv",
+        hidden=hidden,
+        found=found,
+        per_method=per_method,
+    )
+    typer.echo(f"эталонов в пакете: {len(keys)} -> {JUDGE_FULL / 'package.md'}")
+
+
+@judge_app.command("label")
+def judge_label_cmd(
+    rater: Annotated[str, typer.Option(help="имя разметчика латиницей: файл labels-<имя>.csv")],
+    package: Annotated[
+        Path, typer.Argument(help="папка пакета", exists=True, file_okay=False)
+    ] = JUDGE,
+) -> None:
+    """Разметка в терминале: f — полностью, p — частично, n — нет, затем комментарий (в полном
+    списке — сначала номера совпавших требований); q — закончить, ответы сохраняются сразу."""
+    from reqgraph_evals import judgecheck
+
+    out = package / f"labels-{rater}.csv"
+    done = judgecheck.label(package, out, input, echo=typer.echo)
+    typer.echo(f"размечено: {done} -> {out}")
+
+
+@judge_app.command("agree")
+def judge_agree_cmd(
+    first: Annotated[Path, typer.Argument(help="labels первого разметчика", exists=True)],
+    second: Annotated[Path, typer.Argument(help="labels второго разметчика", exists=True)],
+    consensus: Annotated[
+        Path | None, typer.Option(help="общее решение после обсуждения (consensus.csv)")
+    ] = None,
+    full_labels: Annotated[
+        Path | None, typer.Option(help="общее решение по полному списку (judge-full)")
+    ] = None,
+) -> None:
+    """Без --consensus: согласие людей и consensus.csv для обсуждения расхождений. С ним: судья
+    против людей, по методам и характерам, правило решения; отчёт в reports/judge-validity-*.md."""
+    from reqgraph_evals import judgecheck
+
+    key = first.parent / ".key.csv"
+    try:
+        result = judgecheck.agree(first, second, key, consensus)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    if consensus is None:
+        target = first.parent / "consensus.csv"
+        if target.exists():
+            typer.echo(f"{target} уже есть, не перезаписываю", err=True)
+        else:
+            judgecheck.consensus_template(
+                judgecheck.read_labels(first), judgecheck.read_labels(second), target
+            )
+            typer.echo(f"расхождения для обсуждения -> {target}")
+    found = None
+    if full_labels is not None:
+        found = judgecheck.outside(full_labels, full_labels.parent / ".key.csv")
+    text = judgecheck.report(result, found)
+    if consensus is not None:
+        out = REPORTS / f"judge-validity-{date.today().isoformat()}.md"
+        out.write_text(text, encoding="utf-8")
+        (out.with_suffix(".json")).write_text(
+            json.dumps({"agree": result, "outside": found}, ensure_ascii=False, indent=1) + "\n",
+            encoding="utf-8",
+        )
     typer.echo(text)
 
 
