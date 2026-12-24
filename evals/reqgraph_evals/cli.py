@@ -5,7 +5,7 @@ import asyncio
 import json
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 import typer
 
@@ -561,31 +561,115 @@ def blind_build_cmd(
     ],
     per_method: Annotated[int, typer.Option(help="процессов от метода")] = 15,
 ) -> None:
-    """Собрать package.md и ratings-template.csv в evals/validity/models; ключ — в .key.csv рядом
-    (в .gitignore, не открывать до конца оценки)."""
+    """Собрать package.md, package.html (страница для оценщика, без сети) и ratings-template.csv в
+    evals/validity/models; ключ и число пустых процессов по методам — в .key.csv и .sample.json
+    рядом (в .gitignore, не открывать до конца оценки)."""
     from reqgraph_evals import blind
 
     items = blind.build(runs, VALIDITY, VALIDITY / ".key.csv", per_method=per_method)
-    typer.echo(f"процессов в пакете: {len(items)} → {VALIDITY / 'package.md'}")
+    typer.echo(f"процессов в пакете: {len(items)} → {VALIDITY / 'package.md'}, package.html")
+    if len(items) < 2 * per_method:
+        typer.echo(f"меньше {2 * per_method}: процессов с шагами не хватило", err=True)
+
+
+@blind_app.command("check")
+def blind_check_cmd(
+    ratings: Annotated[Path, typer.Argument(help="ratings-<имя>.csv оценщика", exists=True)],
+    template: Annotated[
+        Path, typer.Option(help="шаблон пакета: коды процессов", exists=True, dir_okay=False)
+    ] = VALIDITY / "ratings-template.csv",
+) -> None:
+    """Проверить свой файл перед сдачей: все коды пакета, оценки 0, 1, 2 или н/п. Пустая клетка
+    считается н/п — команда перечисляет такие клетки. Чужой файл и ключ не открываются."""
+    from reqgraph_evals import blind
+
+    try:
+        marks = blind.read_ratings(ratings, blind.template_codes(template))
+    except blind.RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    empty = blind.blanks(ratings)
+    untouched = blind.unrated(marks)
+    typer.echo(f"{ratings.name}: процессов {len(marks)}, формат верен.")
+    if untouched:
+        typer.echo(f"Не оценены совсем (все пункты пусты или н/п): {', '.join(untouched)}")
+    if empty:
+        typer.echo(f"Пустые клетки (считаются н/п): {len(empty)} — {', '.join(empty[:20])}")
+
+
+def _agreement_text(r: dict[str, Any]) -> str:
+    per = ", ".join(f"{c} {v}" for c, v in r["by_criterion"].items())
+    dropped = ", ".join(r["dropped"]) or "нет"
+    return (
+        f"Процессов: {r['processes']}, пар оценок: {r['pairs']}. Каппа Коэна {r['kappa']} "
+        f"(95% интервал {r['low']}–{r['high']}). По пунктам: {per}. Исключены пункты (каппа "
+        f"ниже 0,2): {dropped}. Мера годится для H2 и H3 (нижняя граница ≥ 0,4): "
+        f"{'да' if r['usable'] else 'нет'}.\n\nДополнительно, вне правила решения: линейно "
+        f"взвешенная каппа {r['weighted_kappa']}; пар «н/п против оценки» (в каппу не входят) — "
+        + ", ".join(f"{c} {v}" for c, v in r["applicability"].items())
+        + ".\n"
+    )
 
 
 @blind_app.command("agree")
 def blind_agree_cmd(
     first: Annotated[Path, typer.Argument(help="ratings первого оценщика", exists=True)],
     second: Annotated[Path, typer.Argument(help="ratings второго оценщика", exists=True)],
+    template: Annotated[
+        Path, typer.Option(help="шаблон пакета: коды процессов", exists=True, dir_okay=False)
+    ] = VALIDITY / "ratings-template.csv",
+    out: Annotated[Path, typer.Option(help="папка отчёта")] = REPORTS,
 ) -> None:
-    """Каппа Коэна двух оценщиков с 95% интервалом бутстрепа и по пунктам; правило — в протоколе."""
+    """Каппа Коэна двух оценщиков с 95% интервалом бутстрепа и по пунктам; правило — в протоколе.
+    Ключ не открывается: это шаг до раскрытия методов."""
     from reqgraph_evals import blind
 
-    r = blind.agree(first, second)
-    usable = "да" if r["low"] >= 0.4 else "нет"
-    per = ", ".join(f"{c} {v}" for c, v in r["by_criterion"].items())
+    try:
+        r = blind.agree(first, second, codes=blind.template_codes(template))
+    except blind.RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    text = "# Согласие оценщиков процессов (T-613)\n\n" + _agreement_text(r)
+    (out / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+@blind_app.command("compare")
+def blind_compare_cmd(
+    first: Annotated[Path, typer.Argument(help="ratings первого оценщика", exists=True)],
+    second: Annotated[Path, typer.Argument(help="ratings второго оценщика", exists=True)],
+    key: Annotated[
+        Path, typer.Option(help="ключ пакета «код → метод»", exists=True, dir_okay=False)
+    ] = VALIDITY / ".key.csv",
+    template: Annotated[
+        Path, typer.Option(help="шаблон пакета: коды процессов", exists=True, dir_okay=False)
+    ] = VALIDITY / "ratings-template.csv",
+    out: Annotated[Path, typer.Option(help="папка отчёта")] = REPORTS,
+) -> None:
+    """После сдачи обеих оценок: согласие и разница средних M1 − B2 с 95% интервалом бутстрепа по
+    процессам (протокол, «Что считаем», п. 3). Открывает ключ — до сдачи обеих оценок не запускать.
+    Тест и поправка — по плану анализа T-614."""
+    from reqgraph_evals import blind
+
+    try:
+        r = blind.agree(first, second, codes=blind.template_codes(template))
+    except blind.RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    c = blind.compare(r["scores"], blind.read_key(key))
     text = (
-        f"# Согласие оценщиков процессов (T-613)\n\nПроцессов: {r['processes']}, пар оценок: "
-        f"{r['pairs']}. Каппа Коэна {r['kappa']} (95% интервал {r['low']}–{r['high']}). "
-        f"По пунктам: {per}. Мера годится для H2 и H3 (нижняя граница ≥ 0,4): {usable}.\n"
+        "# Согласие оценщиков и сравнение методов по процессам (T-613)\n\n"
+        + _agreement_text(r)
+        + f"\nM1: {c['n']['M1']} процессов, средняя оценка {c['mean']['M1']}. B2: {c['n']['B2']} "
+        f"процессов, {c['mean']['B2']}. Разница M1 − B2: {c['difference']} (95% интервал "
+        f"{c['low']}–{c['high']}). "
+        + (
+            "Мера годится — разница идёт в H2 и H3.\n"
+            if r["usable"]
+            else "Мера не годится — H2 и H3 только по проверкам, с ограничением в тексте.\n"
+        )
     )
-    (REPORTS / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    (out / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 
 

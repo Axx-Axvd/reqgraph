@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Верен ли процесс разговору — оценка (T-613)</title>
+<style>
+/* Works offline: no fonts or scripts from the network. One process per card: the conversation on
+   the left, the process on the right, the six marks below. */
+:root { --bg: #f4f5f7; --paper: #fff; --ink: #1b2430; --muted: #5d6875; --line: #d8dde3;
+  --accent: #1f5f8b; --soft: #e3edf5; --warn: #9a5b12; --warn-soft: #f7ecdc; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12171d; --paper: #1a222b; --ink: #e4eaf0; --muted: #9aa7b4; --line: #2d3a46;
+    --accent: #7db3da; --soft: #1e3346; --warn: #e0a95e; --warn-soft: #3a2b17; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 1; background: var(--paper);
+  border-bottom: 1px solid var(--line); padding: 12px 20px; display: flex; flex-wrap: wrap;
+  gap: 12px; align-items: center; }
+header h1 { font-size: 18px; margin: 0 auto 0 0; }
+main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+.intro, .item { background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+  padding: 16px 20px; margin-bottom: 20px; }
+.item h2 { font-size: 20px; margin: 0 0 12px; }
+.item h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+  margin: 0 0 8px; }
+.cols { display: grid; grid-template-columns: 3fr 2fr; gap: 24px; }
+@media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+.talk p { margin: 0 0 8px; }
+.proc { position: sticky; top: 130px; align-self: start; max-height: calc(100vh - 150px); overflow: auto; }
+@media (max-width: 800px) { .proc { position: static; max-height: none; } }
+.proc ol { padding-left: 22px; margin: 0; }
+.proc li { margin-bottom: 4px; }
+.marks { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+  padding: 4px 0; }
+.row.missing .name { color: var(--warn); }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 4px; }
+fieldset label { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
+  cursor: pointer; min-width: 44px; text-align: center; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset input:checked + span { font-weight: 600; }
+fieldset label:has(input:checked) { background: var(--soft); border-color: var(--accent); }
+fieldset label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+textarea { width: 100%; min-height: 48px; margin-top: 8px; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+input[type=text] { font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: transparent; color: inherit; }
+button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--paper); cursor: pointer; }
+#status { color: var(--muted); }
+#status.warn { color: var(--warn); }
+table { border-collapse: collapse; }
+td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Верен ли процесс разговору</h1>
+  <label>Ваше имя (латиницей): <input type="text" id="rater" autocomplete="off"></label>
+  <span id="status" aria-live="polite"></span>
+  <button type="button" id="save">Скачать ratings-&lt;имя&gt;.csv</button>
+</header>
+<main>
+<section class="intro">
+  <p>По каждому процессу прочитайте разговор, затем процесс, и поставьте по каждому пункту
+  <b>2</b> — да, <b>1</b> — частично, <b>0</b> — нет, <b>н/п</b> — неприменимо (например, в разговоре
+  не было развилок). Правила — <code>evals/validity/models-protocol.md</code>. Не обсуждайте оценки со
+  вторым оценщиком, пока оба не сдали файлы.</p>
+  <p>Оценки сохраняются в этом браузере сами. Когда всё заполнено, нажмите «Скачать» и отправьте файл.</p>
+  <table id="legend"></table>
+</section>
+<!--ITEMS-->
+</main>
+<script>
+const CRITERIA = /*CRITERIA*/[];
+const MARKS = ["2", "1", "0", "н/п"];
+const items = [...document.querySelectorAll(".item")];
+const store = "t613:" + items.map(i => i.dataset.code).join(",");
+const saved = JSON.parse(localStorage.getItem(store) || "{}");
+
+const legend = document.getElementById("legend");
+for (const [key, title] of CRITERIA) legend.insertAdjacentHTML("beforeend",
+  `<tr><th>${key}</th><td>${title}</td></tr>`);
+
+for (const item of items) {
+  const code = item.dataset.code, box = item.querySelector(".marks");
+  saved[code] ??= {};
+  for (const [key, title] of CRITERIA) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `<span class="name">${title}</span><fieldset aria-label="${code} ${title}">` +
+      MARKS.map(m => `<label><input type="radio" name="${code}-${key}" value="${m}"` +
+        `${saved[code][key] === m ? " checked" : ""}><span>${m}</span></label>`).join("") +
+      "</fieldset>";
+    row.addEventListener("change", e => { saved[code][key] = e.target.value; keep(); });
+    box.append(row);
+  }
+  const note = document.createElement("textarea");
+  note.placeholder = "Комментарий (необязательно)";
+  note.setAttribute("aria-label", `${code}: комментарий`);
+  note.value = saved[code].comment || "";
+  note.addEventListener("input", () => { saved[code].comment = note.value; keep(); });
+  box.append(note);
+}
+const rater = document.getElementById("rater");
+rater.value = saved._rater || "";
+rater.addEventListener("input", () => { saved._rater = rater.value; keep(); });
+
+function missing() {
+  const out = [];
+  for (const item of items) {
+    const code = item.dataset.code;
+    item.querySelectorAll(".row").forEach((row, i) =>
+      row.classList.toggle("missing", !saved[code][CRITERIA[i][0]]));
+    if (CRITERIA.some(([key]) => !saved[code][key])) out.push(code);
+  }
+  return out;
+}
+function keep() {
+  localStorage.setItem(store, JSON.stringify(saved));
+  const left = missing(), status = document.getElementById("status");
+  status.textContent = left.length ? `Не заполнено: ${left.join(", ")}` : "Всё заполнено";
+  status.className = left.length ? "warn" : "";
+}
+function cell(v) { return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; }
+document.getElementById("save").addEventListener("click", () => {
+  const left = missing(), name = rater.value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+  if (!name) { rater.focus(); keep(); return; }
+  if (left.length && !confirm(`Не заполнено: ${left.join(", ")}. Всё равно скачать?`)) return;
+  const lines = [["code", ...CRITERIA.map(c => c[0]), "comment"].join(",")];
+  for (const item of items) {
+    const code = item.dataset.code, m = saved[code];
+    lines.push([code, ...CRITERIA.map(([key]) => m[key] || ""), cell(m.comment || "")].join(","));
+  }
+  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
+  const a = Object.assign(document.createElement("a"),
+    { href: URL.createObjectURL(blob), download: `ratings-${name}.csv` });
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+keep();
+</script>
+</body>
+</html>
