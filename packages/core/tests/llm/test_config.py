@@ -10,12 +10,12 @@ ROLES = ["interviewer", "analyst", "modeler", "standards", "reviewer", "stakehol
 
 def test_bundled_roles_yaml_loads() -> None:
     cfg = load_roles()
-    assert set(cfg.profiles) == {"free", "cheap", "local", "byok"}
+    assert set(cfg.profiles) == {"free", "cheap", "local", "byok", "polza"}
     assert cfg.defaults.retries >= 1
     assert cfg.budget.run_usd > 0
 
 
-@pytest.mark.parametrize("profile", ["free", "cheap", "local", "byok"])
+@pytest.mark.parametrize("profile", ["free", "cheap", "local", "byok", "polza"])
 @pytest.mark.parametrize("role", ROLES)
 def test_every_role_resolves_in_every_profile(profile: str, role: str) -> None:
     steps = load_roles().ladder(role, profile)
@@ -60,7 +60,7 @@ def family(model: str) -> str:
     raise AssertionError(f"неизвестное семейство модели {model}: добавьте в FAMILIES")
 
 
-@pytest.mark.parametrize("profile", ["free", "cheap", "byok"])
+@pytest.mark.parametrize("profile", ["free", "cheap", "byok", "polza"])
 def test_simulator_and_judge_are_another_family_than_agents(profile: str) -> None:
     """CLAUDE.md: the simulator and the judge must not share a family with the agents."""
     cfg = load_roles()
@@ -129,7 +129,7 @@ def test_the_simulated_client_has_its_own_temperature(tmp_path: Path) -> None:
         load_roles(bad)
 
 
-@pytest.mark.parametrize("profile", ["free", "cheap", "local", "byok"])
+@pytest.mark.parametrize("profile", ["free", "cheap", "local", "byok", "polza"])
 def test_every_profile_has_an_embedding_model(profile: str) -> None:
     step = load_roles().embedding(profile)
     assert step.provider in load_roles().providers
@@ -177,3 +177,36 @@ def test_the_byok_profile_runs_every_role_on_openrouter_only() -> None:
     cfg = load_roles()
     for role in [*ROLES, "*", "modeler_views"]:
         assert {s.provider for s in cfg.ladder(role, "byok")} == {"openrouter"}, role
+
+
+def test_polza_has_the_models_of_cheap_on_another_provider() -> None:
+    """Author 24.12: while OpenRouter is banned, the same three models through Polza.ai; cheap
+    itself stays on OpenRouter as the reserve."""
+    cfg = load_roles()
+    for role in ("analyst", "interviewer", "modeler", "stakeholder", "judge"):
+        cheap = [s.model for s in cfg.ladder(role, "cheap")]
+        polza = [s.model for s in cfg.ladder(role, "polza")]
+        assert polza == cheap, role
+        assert cfg.ladder(role, "polza")[0].provider == "polza"
+        assert cfg.ladder(role, "cheap")[0].provider == "openrouter"
+    assert cfg.embedding("polza").model == cfg.embedding("cheap").model
+    qwen = Step.parse("polza/qwen/qwen3.8-27b")
+    assert cfg.extra_body(qwen) == cfg.extra_body(Step.parse("openrouter/qwen/qwen3.8-27b"))
+    assert not cfg.is_free(qwen)
+
+
+def test_rouble_prices_are_kept_in_dollars() -> None:
+    cfg = load_roles()
+    assert cfg.rub_per_usd is not None
+    qwen = Step.parse("polza/qwen/qwen3.8-27b")
+    assert cfg.price(qwen, 1_000_000, 1_000_000) == pytest.approx((9.90 + 43.31) / cfg.rub_per_usd)
+
+
+def test_rouble_prices_without_a_rate_are_rejected() -> None:
+    from pydantic import ValidationError
+    from reqgraph.llm.config import RolesConfig
+
+    data = load_roles().model_dump()
+    data["rub_per_usd"] = None
+    with pytest.raises(ValidationError, match="rub_per_usd"):
+        RolesConfig.model_validate(data)

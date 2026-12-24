@@ -67,12 +67,14 @@ class RoleSettings(BaseModel):
 
 
 class Price(BaseModel):
-    """USD per million tokens, from the provider's price page."""
+    """Per million tokens, from the provider's price page: USD, or RUB for a provider that bills in
+    roubles (Polza.ai) — then roles.yaml gives `rub_per_usd` and costs are kept in USD."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     input: float = Field(ge=0)
     output: float = Field(ge=0)
+    currency: Literal["USD", "RUB"] = "USD"
 
 
 class ModelOptions(BaseModel):
@@ -96,6 +98,7 @@ class RolesConfig(BaseModel):
     embeddings: dict[str, str] = {}  # profile -> "provider/model" (recall of T-304)
     budget: Budget = Budget(run_usd=0.5, run_tokens=800_000)
     prices: dict[str, Price] = {}  # "provider/model" -> price; models genai-prices does not list
+    rub_per_usd: float | None = Field(default=None, gt=0)  # for prices in RUB
     model_settings: dict[str, ModelOptions] = {}  # "provider/model" -> request parameters
 
     @model_validator(mode="after")
@@ -108,6 +111,8 @@ class RolesConfig(BaseModel):
                         raise ConfigError(
                             f"{profile}.{role}: неизвестный провайдер «{step.provider}» в «{raw}»"
                         )
+        if self.rub_per_usd is None and any(p.currency == "RUB" for p in self.prices.values()):
+            raise ConfigError("prices: цены в рублях без rub_per_usd — не пересчитать в доллары")
         for raw in self.model_settings:
             step = Step.parse(raw)
             if step.provider not in self.providers:
@@ -164,7 +169,11 @@ class RolesConfig(BaseModel):
         own = self.prices.get(step.id)
         if own is None:
             return None
-        return (input_tokens * own.input + output_tokens * own.output) / 1_000_000
+        cost = (input_tokens * own.input + output_tokens * own.output) / 1_000_000
+        if own.currency == "RUB":
+            assert self.rub_per_usd is not None  # checked when roles.yaml is read
+            cost /= self.rub_per_usd
+        return cost
 
     def is_free(self, step: Step) -> bool:
         """Free tier provider, or an OpenRouter model whose id ends with ":free"."""

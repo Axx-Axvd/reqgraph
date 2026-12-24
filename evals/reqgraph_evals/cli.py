@@ -371,7 +371,13 @@ def matrix_cmd(
             "3 — как до T-316"
         ),
     ] = "3",
-    profile: Annotated[str, typer.Option(help="профиль моделей roles.yaml")] = "free",
+    profile: Annotated[
+        str | None,
+        typer.Option(
+            help="профиль моделей roles.yaml — обязателен: без него матрица тихо ушла бы на "
+            "другие модели (решение автора 24.12)"
+        ),
+    ] = None,
     max_turns: Annotated[int, typer.Option(min=1, help="вопросов не больше")] = 30,
     out: Annotated[Path, typer.Option(help="папка отчётов")] = REPORTS,
     tag: Annotated[str, typer.Option(help="суффикс имени файла")] = "",
@@ -396,6 +402,9 @@ def matrix_cmd(
     Test-сценарии не запускаются до финальной матрицы (S6)."""
     from reqgraph_evals.metrics import harness
 
+    if profile is None:
+        typer.echo("--profile: укажите профиль моделей (free, cheap, …) явно", err=True)
+        raise typer.Exit(2)
     if any(s.strip().startswith("test") for s in scenarios.split(",")):
         typer.echo("--scenarios: test-сценарии — только в финальной матрице (S6)", err=True)
         raise typer.Exit(2)
@@ -650,8 +659,9 @@ def blind_compare_cmd(
     ] = VALIDITY / "ratings-template.csv",
     out: Annotated[Path, typer.Option(help="папка отчёта")] = REPORTS,
 ) -> None:
-    """После сдачи обеих оценок: согласие и разница средних M1 − B2 с 95% интервалом бутстрепа по
-    процессам (протокол, «Что считаем», п. 3). Открывает ключ — до сдачи обеих оценок не запускать.
+    """После сдачи обеих оценок: согласие и разница средних M1 − B2 с 95% интервалом бутстрепа
+    по прогонам (протокол, «Что считаем», п. 3; до 2 процессов из прогона зависимы), отдельно —
+    по пункту «ничего не выдумано» для H3. Открывает ключ — до сдачи обеих оценок не запускать.
     Тест и поправка — по плану анализа T-614."""
     from reqgraph_evals import blind
 
@@ -660,18 +670,31 @@ def blind_compare_cmd(
     except blind.RatingsError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(1) from exc
-    c = blind.compare(r["scores"], blind.read_key(key))
+    methods_of = blind.read_key(key)
+
+    def line(title: str, c: dict[str, Any]) -> str:
+        return (
+            f"{title}: M1 — {c['n']['M1']} процессов из {c['runs']['M1']} прогонов, среднее "
+            f"{c['mean']['M1']}; B2 — {c['n']['B2']} из {c['runs']['B2']}, {c['mean']['B2']}. "
+            f"Разница M1 − B2: {c['difference']} (95% интервал бутстрепа по прогонам "
+            f"{c['low']}–{c['high']}).\n"
+        )
+
     text = (
         "# Согласие оценщиков и сравнение методов по процессам (T-613)\n\n"
         + _agreement_text(r)
-        + f"\nM1: {c['n']['M1']} процессов, средняя оценка {c['mean']['M1']}. B2: {c['n']['B2']} "
-        f"процессов, {c['mean']['B2']}. Разница M1 − B2: {c['difference']} (95% интервал "
-        f"{c['low']}–{c['high']}). "
-        + (
-            "Мера годится — разница идёт в H2 и H3.\n"
-            if r["usable"]
-            else "Мера не годится — H2 и H3 только по проверкам, с ограничением в тексте.\n"
-        )
+        + "\n"
+        + line("Мера процесса (H2)", blind.compare(r["scores"], methods_of))
+    )
+    if "invented" in r["dropped"]:
+        text += "Пункт «ничего не выдумано» (H3) исключён: каппа ниже 0,2.\n"
+    elif r["criterion_scores"].get("invented"):
+        invented = blind.compare(r["criterion_scores"]["invented"], methods_of)
+        text += line("Пункт «ничего не выдумано» (H3)", invented)
+    text += (
+        "Мера годится — разница идёт в H2 и H3.\n"
+        if r["usable"]
+        else "Мера не годится — H2 и H3 только по проверкам, с ограничением в тексте.\n"
     )
     (out / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
@@ -796,6 +819,28 @@ def judge_agree_cmd(
     typer.echo(text)
 
 
+@app.command("archive")
+def archive_cmd(
+    name: Annotated[str, typer.Argument(help="имя запуска: results-… без .csv")],
+    to: Annotated[
+        Path, typer.Option(help="куда положить архив: папка вне контейнера (общая папка проекта)")
+    ],
+) -> None:
+    """Сохранить проекты прогонов запуска (evals/runs/matrix/<имя>) архивом zip вне репозитория и
+    дописать его sha256 в results-<имя>.md: процессы и графы нужны после разметки (T-608, T-613)."""
+    from reqgraph_evals import archive
+
+    source = REPORTS.parent / "runs" / "matrix" / name
+    if not source.is_dir():
+        typer.echo(f"нет проектов прогонов: {source}", err=True)
+        raise typer.Exit(2)
+    path, digest = archive.pack(source, to)
+    report = REPORTS / f"{name}.md"
+    if report.is_file():
+        archive.note(report, path.name, digest)
+    typer.echo(f"{path} sha256 {digest}")
+
+
 stats_app = typer.Typer(
     no_args_is_help=True,
     help="Статистика сравнения методов (T-614): тест по сценариям, размер эффекта, Холм, мощность.",
@@ -827,20 +872,35 @@ def stats_compare_cmd(
         str, typer.Option(help="two-sided, greater (a > b) или less — по плану анализа")
     ] = "two-sided",
     name: Annotated[str, typer.Option(help="имя отчёта: stats-<имя>.csv и .md")] = "",
+    failed: Annotated[
+        str,
+        typer.Option(
+            help="упавшие после начала интервью: zero — метрика 0 (основное правило плана), "
+            "drop — без них (проверка устойчивости)"
+        ),
+    ] = "zero",
+    with_fallback: Annotated[
+        bool,
+        typer.Option(help="--no-with-fallback — без прогонов с запасной моделью (ADR-017)"),
+    ] = True,
 ) -> None:
-    """Сравнить методы по сценариям: Wilcoxon по средним сценария, разница с интервалом, Холм."""
+    """Сравнить методы по сценариям: Wilcoxon по средним сценария, разница с интервалом, Холм.
+    Какие прогоны входят — по плану анализа (evals/validity/analysis-plan.md, раздел 4)."""
     from reqgraph_evals.metrics import stats
 
     if alternative not in ("two-sided", "greater", "less"):
         typer.echo("--alternative: two-sided, greater или less", err=True)
         raise typer.Exit(2)
-    rows = stats.read_rows(results)
+    if failed not in ("zero", "drop"):
+        typer.echo("--failed: zero или drop", err=True)
+        raise typer.Exit(2)
+    chosen = stats.select(results, failed=failed, fallback=with_fallback)  # type: ignore[arg-type]
     try:
-        out = stats.compare(rows, _tests(test), alternative=alternative)  # type: ignore[arg-type]
+        out = stats.compare(chosen.rows, _tests(test), alternative=alternative)  # type: ignore[arg-type]
     except ValueError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(2) from None
-    text = stats.markdown(out)
+    text = stats.markdown(out) + stats.selection_markdown(chosen, failed=failed)
     if name:
         stats.write(stats.as_rows(out), REPORTS / f"stats-{name}.csv")
         (REPORTS / f"stats-{name}.md").write_text(text, encoding="utf-8")

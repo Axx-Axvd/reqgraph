@@ -25,8 +25,7 @@ uv run reqgraph-evals matrix --profile <профиль> \
 - Проекты: `evals/runs/matrix/results-<дата>-<профиль>-dev-shared/<метод>/<случай>/` (так их ждут
   `blind build` и `judge-check full-build`); пары: `evals/reports/labels/pairs-results-…-dev-shared.csv`.
 - Остановился (лимит, сбой, конец сессии) — продолжить: `--resume evals/reports/results-…-dev-shared.progress.jsonl`.
-- **[решение] `--max-turns`.** Лимит S6 записан как «30–40». Рекомендация: 30 (дешевле; `recall_k40`
-  при 30 вопросах равен итоговому). 40 даст точку «после 40», но около +30% к цене.
+- `--max-turns 30` (автор 24.12 согласился с рекомендацией; лимит самой S6 — отдельное решение).
 
 ## Цена и время (по сохранённым cheap-матрицам)
 
@@ -64,8 +63,9 @@ Polza.ai по рублёвым ценам из разбора 24.12 выходи
 
 ## После прогона
 
-1. Архив проектов: `evals/runs/matrix/<имя>` → zip в общую папку проекта
-   (`/mnt/project-files/s6/runs/<имя>.zip`) и sha256 архива в `results-<имя>.md`.
+1. Архив проектов: `uv run reqgraph-evals archive results-…-dev-shared --to /mnt/project-files/s6/runs`
+   (zip в общую папку проекта, sha256 — в `results-<имя>.md`), затем копия архива в GitHub Release
+   `runs-<имя>` (команда — `s6-readiness.md`, п. 2).
 2. `results-*.csv`, `.md`, пары и диалоги — в git отдельным коммитом.
 3. Дальше офлайн и без денег: `blind build` (T-613), `judge-check full-build` (T-608), сводка
    `recall_k*` и `reqgraph-evals stats compare` на dev (T-612).
