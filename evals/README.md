@@ -54,6 +54,16 @@ uv run reqgraph-evals metrics reports/interview-<дата>-human-dev-01-r1.csv -
 
 **Страница** `evals/human/page.html` публикуется как артефакт claude.ai (данные `db`, отправка в сессию через комментарии). Ключи моделей есть только в облачной сессии Claude, поэтому интервью идёт там: страница сохраняет ответ в данных артефакта и будит сессию, сессия применяет ход командой `human page --turn-file` и кладёт следующий вопрос обратно. Тексты передаются файлами, без пересказа. Если страница не может разбудить сессию, она просит написать в чат «ответил».
 
+**Похож ли симулятор на человека (T-609).** Протокол — `validity/simulator-protocol.md`, инструкция участнику — `validity/simulator/participant.md`, журнал сессий — `validity/simulator/sessions.csv` (шаблон рядом; пути — от папки журнала).
+
+```bash
+uv run reqgraph-evals interview --scenarios dev-02 --max-turns <N> --repeat-from <K> --tag t609-S01   # симулятор всеми характерами на ту же длину
+uv run reqgraph-evals simvalid report                      # recall и признаки ответов, самый близкий характер, итог правила
+uv run reqgraph-evals simvalid replay <human.jsonl> --scenario dev-02 --out <папка>   # те же вопросы симулятору (нужна сеть)
+uv run reqgraph-evals simvalid sheet                       # слепой лист «факт не из карточки» для ручной разметки
+uv run reqgraph-evals simvalid extra validity/simulator/extra-sheet.csv   # доля лишних фактов по ручным отметкам
+```
+
 ## Интервью с симулятором заказчика (T-302)
 
 ```bash

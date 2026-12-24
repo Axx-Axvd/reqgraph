@@ -1,5 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure``."""
+scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure |
+simvalid``."""
 
 import asyncio
 import json
@@ -240,6 +241,9 @@ def interview_cmd(
         str, typer.Option(help="характеры: cooperative, vague, contradictory")
     ] = ",".join(interview.CHARACTERS),
     repeat: Annotated[int, typer.Option(min=1, help="повторов на сценарий и характер")] = 1,
+    repeat_from: Annotated[
+        int, typer.Option(min=1, help="номер первого повтора: свой seed симулятора (T-609)")
+    ] = 1,
     profile: Annotated[str, typer.Option(help="профиль моделей roles.yaml")] = "free",
     interviewer: Annotated[str, typer.Option(help="coverage (M2) или free (M1)")] = "coverage",
     max_turns: Annotated[int, typer.Option(min=1, help="вопросов не больше")] = 30,
@@ -261,7 +265,7 @@ def interview_cmd(
     rows: list[interview.Row] = []
     for scenario_id in [s.strip() for s in scenarios.split(",") if s.strip()]:
         for character in picked:
-            for index in range(1, repeat + 1):
+            for index in range(repeat_from, repeat_from + repeat):
                 typer.echo(f"interview: {scenario_id} {character} #{index}")
                 rows.append(
                     asyncio.run(
@@ -782,3 +786,96 @@ def human_page_cmd(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8")
     _human_state(state)
+
+
+simvalid_app = typer.Typer(
+    no_args_is_help=True,
+    help="Похож ли симулятор на человека (T-609): сравнение сессий с людьми и симулятора.",
+)
+app.add_typer(simvalid_app, name="simvalid")
+SIMVALID = REPORTS.parent / "validity" / "simulator"
+
+
+@simvalid_app.command("report")
+def simvalid_report_cmd(
+    sessions: Annotated[
+        Path, typer.Argument(help="sessions.csv: сессии и пути к их прогонам", exists=True)
+    ] = SIMVALID / "sessions.csv",
+    tag: Annotated[str, typer.Option(help="суффикс имени отчёта")] = "",
+) -> None:
+    """recall и признаки ответов людей и трёх характеров, самый близкий характер и итог правила
+    решения: evals/reports/simulator-validity-<дата>.md и .json."""
+    from reqgraph_evals import simvalid
+
+    try:
+        text, result = simvalid.run(sessions)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    stem = f"simulator-validity-{date.today().isoformat()}{'-' + tag if tag else ''}"
+    (REPORTS / f"{stem}.md").write_text(text, encoding="utf-8")
+    (REPORTS / f"{stem}.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    typer.echo(text)
+    typer.echo(f"-> {REPORTS / stem}.md, .json")
+
+
+@simvalid_app.command("replay")
+def simvalid_replay_cmd(
+    turns: Annotated[Path, typer.Argument(help="ходы человека: .human/human.jsonl", exists=True)],
+    scenario: Annotated[str, typer.Option(help="dev-сценарий сессии")],
+    out: Annotated[Path, typer.Option(help="папка для <сценарий>-<характер>-replay.jsonl")],
+    profile: Annotated[str, typer.Option(help="профиль моделей roles.yaml")] = "free",
+    it_level: Annotated[str, typer.Option(help="понимание ИТ: 0-3 или persona")] = "3",
+) -> None:
+    """Симулятор отвечает на те же вопросы, что получил человек, всеми тремя характерами
+    (парное сравнение ответов; нужна сеть)."""
+    from reqgraph_evals import simvalid
+
+    if scenario.strip().startswith("test"):
+        typer.echo("test-сценарии — только в финальной матрице (S6)", err=True)
+        raise typer.Exit(2)
+    paths = asyncio.run(
+        simvalid.replay(
+            simvalid.read_turns(turns),
+            scenario,
+            out,
+            profile=profile,
+            it_level=_it_levels(it_level)[0],
+        )
+    )
+    scen = scenario_files.load_scenario(scenario)
+    known = simvalid.card_numbers(scen)
+    result = simvalid.paired(
+        simvalid.read_turns(turns), {c: simvalid.read_turns(p) for c, p in paths.items()}, known
+    )
+    typer.echo(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+@simvalid_app.command("sheet")
+def simvalid_sheet_cmd(
+    sessions: Annotated[Path, typer.Argument(help="sessions.csv", exists=True)] = SIMVALID
+    / "sessions.csv",
+) -> None:
+    """Слепой лист для ручной отметки «факт не из карточки»: ответы людей и симулятора вперемешку
+    (extra-sheet.csv); кто ответил — в .key-extra.csv (в .gitignore, не открывать до конца)."""
+    from reqgraph_evals import simvalid
+
+    rows = simvalid.read_sessions(sessions)
+    items = simvalid.sheet(
+        rows, sessions.parent, SIMVALID / "extra-sheet.csv", SIMVALID / ".key-extra.csv"
+    )
+    typer.echo(f"ответов в листе: {len(items)} -> {SIMVALID / 'extra-sheet.csv'}")
+
+
+@simvalid_app.command("extra")
+def simvalid_extra_cmd(
+    marks: Annotated[Path, typer.Argument(help="лист с отметками extra", exists=True)],
+    key: Annotated[Path, typer.Option(help="ключ листа", exists=True)] = SIMVALID
+    / ".key-extra.csv",
+) -> None:
+    """Доля ответов с фактом не из карточки — у людей и у каждого характера, по ручным отметкам."""
+    from reqgraph_evals import simvalid
+
+    typer.echo(json.dumps(simvalid.extra_facts(marks, key), ensure_ascii=False, indent=2))

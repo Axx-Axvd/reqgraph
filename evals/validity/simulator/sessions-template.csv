@@ -1,0 +1,2 @@
+session,participant,it_self,scenario,date,include,human_results,human_run,human_turns,sim_results,sim_dialogs,note
+S01,P01,,dev-02,,1,../../reports/results-<дата>-free-t609-S01-human.csv,dev-02-cooperative-M2-human-r1,../../runs/human/dev-02-cooperative-r1/.human/human.jsonl,../../reports/results-<дата>-free-t609-S01-sim.csv,../../reports/dialogs/interview-<дата>-free-coverage-t609-S01,
