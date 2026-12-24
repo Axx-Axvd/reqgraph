@@ -1,0 +1,58 @@
+# Классы PR для auto-merge (решение автора 24.12, CLAUDE.md «Кто мержит»). Читает scripts/pr_class.py.
+# Шаблоны путей: * — внутри одного каталога, ** — через каталоги. Порядок важен только внутри файла:
+# если хоть один файл PR попал в author, весь PR — author; файл, не попавший ни в один список, — тоже author.
+author:
+  # эксперимент
+  - evals/validity/**
+  - evals/scenarios/**
+  - evals/reqgraph_evals/**
+  - evals/reports/**
+  - evals/runs/**
+  - evals/human/**
+  - evals/probe/**
+  - "**/prompts/**"
+  - packages/core/src/reqgraph/agents/**
+  - packages/core/src/reqgraph/sim/**
+  - packages/core/src/reqgraph/llm/**
+  - "**/cassettes/**"
+  # архитектура и правила
+  - CLAUDE.md
+  - .claude/**
+  - docs/prompts/**
+  - docs/adr/**
+  - docs/tech-design/**
+  - schemas/**
+  - packages/core/src/reqgraph/schemas.py
+  - examples/garage61/**
+  # среда, зависимости, деплой, CI
+  - "**/pyproject.toml"
+  - uv.lock
+  - "**/package.json"
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - supabase/**
+  - render.yaml
+  - "**/Dockerfile"
+  - "**/vercel.json"
+  - .github/**
+  - LICENSE
+docs:
+  - docs/**
+  - "*.md"
+  - "**/README.md"
+code:
+  - packages/core/src/reqgraph/graph/**
+  - packages/core/src/reqgraph/dsl/**
+  - packages/core/src/reqgraph/checks/**
+  - packages/core/src/reqgraph/standards/**
+  - packages/core/src/reqgraph/exporters/**
+  - packages/core/src/reqgraph/cli.py
+  - packages/core/tests/**
+  - evals/tests/**
+  - apps/api/**
+  - apps/web/**
+  - scripts/**
+dependabot:
+  # Обновления, которые сливает только автор, даже если это patch или minor.
+  author_dependencies:
+    - pm4py  # GPL и вес образа на Render Free

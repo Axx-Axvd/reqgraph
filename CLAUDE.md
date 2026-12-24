@@ -59,6 +59,7 @@
 - uv run reqgraph-evals standards --repeat 3  # Analyst → Modeler → Standards: доля заполненных разделов SRS (нужна сеть)
 - uv run reqgraph-evals repair --repeat 3 [--reviewer template]  # весь конвейер с ремонтом: сходится или needs_human (нужна сеть)
 - uv run pytest packages/core/tests/agents/test_analyst_live.py packages/core/tests/agents/test_modeler_live.py packages/core/tests/agents/test_standards_live.py --record-mode=rewrite --force-enable-socket   # перезаписать кассеты агентов после правки промпта
+- uv run --no-project --with pyyaml python scripts/pr_class.py --files <список.txt> --author <логин>   # класс PR для auto-merge (как задача pr-class в CI)
 - python scripts/github_bootstrap.py --dry-run   # метки, вехи, задачи GitHub из docs/backlog.md
 
 Появятся с задачами (до этого не запускать):
@@ -94,9 +95,12 @@
 - JSON Schema в schemas/ генерируется из Pydantic (uv run reqgraph schemas), руками не править.
 - Коммиты: Conventional Commits (feat:, fix:, test:, docs:, refactor:, chore:).
 - Одна задача = одна ветка (feat/T-xxx) = один PR в main; мелкие связанные задачи можно одним PR.
-- Кто мержит (решение автора 23.11): Claude сам, когда CI зелёный, если задача не меняет публичные схемы,
-  зависимости, архитектуру, миграции БД, правила проекта (CLAUDE.md, docs/prompts) и не несёт замеров эксперимента
-  (results, правила решения, разметка); остальное мержит автор.
+- Кто мержит (решение автора 24.12, заменяет решение 23.11): класс PR считает CI (задача pr-class по путям и автору PR,
+  таблица — .github/pr-class.yml), а не автор PR. Класс auto сливается сам (auto-merge), когда зелёные ci и pr-class,
+  а для кода — вердикт qa-reviewer «можно сливать». Класс author — эксперимент, архитектура, правила, зависимости,
+  миграции, CI и деплой — сливается только с решением автора (строка Approved-by-author в описании PR со ссылкой на его
+  сообщение). Пока включена пауза (ruleset pause-merges) или main красный, ничего, кроме fix-main, не сливается.
+  Красный main чинят первым делом: исправление или revert в течение часа.
 
 ## Тесты
 - Юнит-тесты не ходят в сеть (pytest-socket, --allow-hosts=127.0.0.1,::1: asyncio нужен localhost). Вызовы LLM — только кассеты
