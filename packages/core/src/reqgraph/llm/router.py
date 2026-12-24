@@ -14,8 +14,9 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Literal
+from typing import Any, Literal
 
+from openai.types import chat
 from pydantic_ai import Agent, capture_run_messages
 from pydantic_ai.exceptions import (
     FallbackExceptionGroup,
@@ -142,6 +143,24 @@ def _config() -> RolesConfig:
     return _CONFIG
 
 
+class BilledChatModel(OpenAIChatModel):
+    """A chat model that keeps what the provider billed for each response (``usage.<field>``) and
+    the upstream that served it (``provider``, Polza.ai and OpenRouter) in ``provider_details``."""
+
+    def __init__(self, *args: Any, billed_field: str, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.billed_field = billed_field
+
+    def _process_provider_details(self, response: chat.ChatCompletion) -> dict[str, Any] | None:
+        details = dict(super()._process_provider_details(response) or {})
+        extra = (response.usage.model_extra or {}) if response.usage is not None else {}
+        if isinstance(cost := extra.get(self.billed_field), int | float):
+            details["billed_cost"] = float(cost)
+        if isinstance(upstream := (response.model_extra or {}).get("provider"), str):
+            details["upstream"] = upstream
+        return details or None
+
+
 def _build_model(step: Step) -> Model:
     cfg = _config()
     provider = cfg.providers[step.provider]
@@ -152,11 +171,20 @@ def _build_model(step: Step) -> Model:
         settings["extra_body"] = extra
     client = OpenAIProvider(base_url=base_url(provider), api_key=api_key(provider))
     model = OpenAIChatModel(step.model, provider=client, settings=settings)
-    if provider.output_mode is None:
+    if provider.output_mode is None and provider.billed is None:
         return model
     profile = model.profile.copy()
-    profile["default_structured_output_mode"] = provider.output_mode
-    return OpenAIChatModel(step.model, provider=client, settings=settings, profile=profile)
+    if provider.output_mode is not None:
+        profile["default_structured_output_mode"] = provider.output_mode
+    if provider.billed is None:
+        return OpenAIChatModel(step.model, provider=client, settings=settings, profile=profile)
+    return BilledChatModel(
+        step.model,
+        provider=client,
+        settings=settings,
+        profile=profile,
+        billed_field=provider.billed.field,
+    )
 
 
 def _fitting_steps(role: str, profile: str | None, prompt_chars: int) -> tuple[Step, ...]:
@@ -209,6 +237,20 @@ def _answered_by(steps: tuple[Step, ...], model_name: str | None) -> Step:
     return steps[0]
 
 
+def _billed(
+    cfg: RolesConfig, steps: tuple[Step, ...], responses: list[ModelResponse]
+) -> float | None:
+    """Dollars the providers billed for these responses; None unless every one reports it."""
+    total = 0.0
+    for response in responses:
+        billed = cfg.providers[_answered_by(steps, response.model_name).provider].billed
+        cost = (response.provider_details or {}).get("billed_cost")
+        if billed is None or not isinstance(cost, float):
+            return None
+        total += cfg.usd(cost, billed.currency)
+    return total if responses else None
+
+
 def _priced(cfg: RolesConfig, step: Step, input_tokens: int, output_tokens: int) -> float:
     """Dollars a call cost: zero on a free tier, else the own price list; unknown — zero."""
     if cfg.is_free(step):
@@ -228,6 +270,7 @@ def _failed_stats(
         tokens_in += response.usage.input_tokens
         tokens_out += response.usage.output_tokens
         cost += _priced(cfg, step, response.usage.input_tokens, response.usage.output_tokens)
+    billed = _billed(cfg, steps, responses)
     last = _answered_by(steps, responses[-1].model_name) if responses else steps[0]
     return CallStats(
         role=role,
@@ -236,7 +279,7 @@ def _failed_stats(
         input_tokens=tokens_in,
         output_tokens=tokens_out,
         requests=len(responses),
-        cost_usd=cost,
+        cost_usd=cost if billed is None else billed,
         list_cost_usd=cost,
         latency_ms=latency_ms,
         outcome="failed",
@@ -332,6 +375,8 @@ async def structured[T](
         list_price = cfg.price(step, usage.input_tokens, usage.output_tokens)
         if list_price is None:
             list_price = _list_price(result.response)
+    responses = [m for m in result.new_messages() if isinstance(m, ModelResponse)]
+    billed = None if given else _billed(cfg, steps, responses)
     stats = CallStats(
         role=role,
         model=step.model,
@@ -339,7 +384,7 @@ async def structured[T](
         input_tokens=usage.input_tokens,
         output_tokens=usage.output_tokens,
         requests=usage.requests,
-        cost_usd=0.0 if given or cfg.is_free(step) else (list_price or 0.0),
+        cost_usd=0.0 if given or cfg.is_free(step) else (billed or list_price or 0.0),
         list_cost_usd=list_price,
         latency_ms=latency_ms,
         outcome="ok",

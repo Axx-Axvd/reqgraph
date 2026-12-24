@@ -210,3 +210,15 @@ def test_rouble_prices_without_a_rate_are_rejected() -> None:
     data["rub_per_usd"] = None
     with pytest.raises(ValidationError, match="rub_per_usd"):
         RolesConfig.model_validate(data)
+
+
+def test_a_rouble_bill_without_a_rate_is_rejected() -> None:
+    from pydantic import ValidationError
+    from reqgraph.llm.config import RolesConfig
+
+    data = load_roles().model_dump()
+    data["rub_per_usd"] = None
+    data["prices"] = {k: v for k, v in data["prices"].items() if v["currency"] != "RUB"}
+    assert data["providers"]["polza"]["billed"] == {"field": "cost_rub", "currency": "RUB"}
+    with pytest.raises(ValidationError, match="rub_per_usd"):
+        RolesConfig.model_validate(data)

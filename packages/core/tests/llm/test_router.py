@@ -381,3 +381,73 @@ async def test_a_ladder_down_with_http_errors_reports_a_failed_call_at_no_cost(
     with pytest.raises(FallbackExceptionGroup):
         await structured("reviewer", "x", Requirement, profile="cheap", on_call=seen.append)
     assert [(s.outcome, s.requests, s.cost_usd) for s in seen] == [("failed", 0, 0.0)]
+
+
+def billed_model(name: str, rub: float | None) -> FunctionModel:
+    """A Polza model whose response carries the sum it was billed (BilledChatModel's details)."""
+
+    def fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        return ModelResponse(
+            parts=[TextPart('{"statement": "Система должна ...", "priority": 1}')],
+            provider_details=None if rub is None else {"billed_cost": rub, "upstream": "novita"},
+        )
+
+    return FunctionModel(fn, model_name=name)
+
+
+async def test_the_billed_sum_is_the_cost_and_the_list_price_stays(
+    fake_models: dict[str, Model],
+) -> None:
+    """Polza bills Qwen by the upstream it picks, up to 8x the list (24.12): the bill counts."""
+    fake_models["polza/qwen/qwen3.8-27b"] = billed_model("qwen/qwen3.8-27b", 4.0)
+    _, stats = await structured("stakeholder", "x", Requirement, profile="polza")
+    rate = router._config().rub_per_usd
+    assert rate is not None
+    assert stats.cost_usd == pytest.approx(4.0 / rate)
+    listed = (stats.input_tokens * 9.90 + stats.output_tokens * 43.31) / 1e6 / rate
+    assert stats.list_cost_usd == pytest.approx(listed)
+
+
+async def test_without_a_billed_sum_the_price_list_counts(fake_models: dict[str, Model]) -> None:
+    fake_models["polza/qwen/qwen3.8-27b"] = billed_model("qwen/qwen3.8-27b", None)
+    _, stats = await structured("stakeholder", "x", Requirement, profile="polza")
+    assert stats.cost_usd == pytest.approx(stats.list_cost_usd or -1) and stats.cost_usd > 0
+
+
+def test_polza_models_read_the_billed_sum_and_others_do_not() -> None:
+    polza = router._build_model(Step.parse("polza/qwen/qwen3.8-27b"))
+    openrouter = router._build_model(Step.parse("openrouter/qwen/qwen3.8-27b"))
+    assert isinstance(polza, router.BilledChatModel) and polza.billed_field == "cost_rub"
+    assert not isinstance(openrouter, router.BilledChatModel)
+
+
+def test_the_billed_sum_and_upstream_are_read_from_the_response() -> None:
+    from openai.types.chat import ChatCompletion
+
+    response = ChatCompletion.model_validate(
+        {
+            "id": "x",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "qwen/qwen3.8-27b",
+            "provider": "novita",
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": "stop",
+                    "message": {"role": "assistant", "content": "Париж"},
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 19,
+                "completion_tokens": 4,
+                "total_tokens": 23,
+                "cost_rub": 0.00163649,
+            },
+        }
+    )
+    model = router._build_model(Step.parse("polza/qwen/qwen3.8-27b"))
+    assert isinstance(model, router.BilledChatModel)
+    details = model._process_provider_details(response) or {}
+    assert details["billed_cost"] == pytest.approx(0.00163649)
+    assert details["upstream"] == "novita"
