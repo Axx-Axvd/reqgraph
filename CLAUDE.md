@@ -63,7 +63,7 @@
 - docker compose up                 # офлайн-стенд: web + api + supabase + ollama (T-507)
 
 ## Инварианты (не нарушать)
-- packages/core/src/reqgraph: graph/ dsl/ checks/ agents/ llm/ exporters/ sim/ cli.py
+- packages/core/src/reqgraph: graph/ dsl/ checks/ standards/ agents/ llm/ exporters/ sim/ schemas.py cli.py
 - Слои только вниз: entry (cli, apps/api, evals) -> orchestration (agents/graph.py)
   -> agents -> services (llm, dsl, checks, exporters) -> domain (graph) -> storage.
   domain не импортирует agents и llm.
@@ -124,6 +124,7 @@
   токены, стоимость, время. Без файла результатов (evals/reports/*.csv) никаких чисел в docs.
 - Неудачные прогоны и отвергнутые гипотезы фиксируются так же, как успешные.
 - Симулятор заказчика и судья — другой семьи моделей, чем агенты.
+- Прогон, где ответила запасная модель, помечается в results.csv; правило его учёта — в плане анализа T-614.
 
 ## Безопасность
 - Секреты — только в .env (локально) или network secrets (облако); не выводить и не логировать.
