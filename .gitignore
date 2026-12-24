@@ -47,3 +47,4 @@ evals/validity/models/.key.csv
 evals/validity/judge/.key.csv
 evals/validity/judge-full/.key.csv
 evals/validity/models/.sample.json
+evals/validity/simulator/.key-extra.csv
