@@ -18,7 +18,7 @@ from reqgraph.graph.graph import ArtifactGraph
 from reqgraph.graph.nodes import InterviewTurn, ProcessNode
 from reqgraph.graph.store import FileStore
 
-from reqgraph_evals.metrics.agreement import cohen_kappa
+from reqgraph_evals.metrics.agreement import cohen_kappa, weighted_kappa
 
 CRITERIA = ("steps", "actors", "order", "branches", "invented", "clear")
 TITLES = {
@@ -326,6 +326,12 @@ def agree(
 
     x, y = pairs(codes)
     kappa = round(cohen_kappa(x, y), 4) if x else 0.0
+    # supplementary (addendum of 24.12): not in the decision rule
+    weighted = round(weighted_kappa([int(v) for v in x], [int(v) for v in y], 3), 4) if x else None
+    applicability = {
+        c: sum((first[code][c] in NA) != (second[code][c] in NA) for code in codes)
+        for c in CRITERIA
+    }
     rnd = random.Random(seed)
     boot = []
     for _ in range(repeats):
@@ -351,6 +357,8 @@ def agree(
         "low": low,
         "high": high,
         "usable": bool(x) and low >= USABLE_FROM,
+        "weighted_kappa": weighted,
+        "applicability": applicability,  # «н/п» against a mark, per criterion: left out of kappa
         "by_criterion": by_criterion,
         "dropped": dropped,
         "scores": scores,

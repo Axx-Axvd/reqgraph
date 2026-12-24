@@ -193,3 +193,28 @@ def test_a_rater_checks_the_file_and_the_key_opens_only_in_compare(tmp_path: Pat
     )
     assert compared.exit_code == 0, compared.output
     assert "Разница M1 − B2" in compared.output
+
+
+def test_the_report_adds_a_weighted_kappa_and_applicability_disputes(tmp_path: Path) -> None:
+    rows = [
+        ["P01", "2", "2", "1", "н/п", "2", "1"],
+        ["P02", "0", "1", "2", "2", "0", "2"],
+        ["P03", "1", "2", "2", "0", "2", "2"],
+    ]
+    other = [r[:] for r in rows]
+    other[0][4] = "2"  # «branches»: н/п against a mark
+    other[1][1] = "1"  # «steps»: 0 against 1, one step apart
+    r = blind.agree(_ratings(tmp_path / "a.csv", rows), _ratings(tmp_path / "b.csv", other))
+    assert r["applicability"] == {c: int(c == "branches") for c in blind.CRITERIA}
+    assert r["kappa"] < r["weighted_kappa"] < 1  # one step apart counts as half a disagreement
+    same = blind.agree(tmp_path / "a.csv", tmp_path / "a.csv")
+    assert same["weighted_kappa"] == 1.0 and set(same["applicability"].values()) == {0}
+
+
+def test_weighted_kappa_counts_two_steps_as_a_whole_disagreement() -> None:
+    from reqgraph_evals.metrics.agreement import weighted_kappa
+
+    assert weighted_kappa([0, 1, 2], [0, 1, 2], 3) == 1.0
+    near = weighted_kappa([0, 1, 2, 2], [0, 1, 2, 1], 3)
+    far = weighted_kappa([0, 1, 2, 2], [0, 1, 2, 0], 3)
+    assert far < near < 1
