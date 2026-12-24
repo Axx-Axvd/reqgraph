@@ -12,14 +12,15 @@ def test_a_launch_is_packed_with_its_folder_and_the_report_names_the_archive(
 ) -> None:
     source = tmp_path / "runs" / "results-x"
     (source / "M1" / "dev-01-cooperative-r1").mkdir(parents=True)
-    (source / "M1" / "dev-01-cooperative-r1" / "reqgraph.yaml").write_text("a: 1\n")
+    run = source / "M1" / "dev-01-cooperative-r1"
+    (run / "reqgraph.yaml").write_text("a: 1\n", encoding="utf-8")
     path, digest = archive.pack(source, tmp_path / "out")
     assert digest == hashlib.sha256(path.read_bytes()).hexdigest()
     with zipfile.ZipFile(path) as zf:
         assert zf.namelist() == ["results-x/M1/dev-01-cooperative-r1/reqgraph.yaml"]
 
     report = tmp_path / "results-x.md"
-    report.write_text("# Отчёт\n")
+    report.write_text("# Отчёт\n", encoding="utf-8")
     archive.note(report, path.name, digest)
     archive.note(report, path.name, digest)  # written again: one line, not two
     text = report.read_text(encoding="utf-8")

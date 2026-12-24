@@ -21,6 +21,7 @@ providers:
   polza:                             # Polza.ai: the same models as OpenRouter, paid in roubles (author 24.12)
     base_url: https://polza.ai/api/v1
     key_env: POLZA_API_KEY           # in the cloud the proxy puts the key in; locally — .env
+    billed: {field: cost_rub, currency: RUB}  # the billed sum: up to 8x the list for Qwen upstreams (24.12)
   ollama:
     base_url: http://localhost:11434/v1
     base_url_env: OLLAMA_BASE_URL

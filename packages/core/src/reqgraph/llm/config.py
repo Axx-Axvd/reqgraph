@@ -16,6 +16,15 @@ class ConfigError(ValueError):
     """roles.yaml is invalid or a role/profile does not exist."""
 
 
+class Billed(BaseModel):
+    """Where a provider reports the billed cost of a call: a field of the response's `usage`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    field: str
+    currency: Literal["USD", "RUB"] = "USD"
+
+
 class Provider(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -28,6 +37,9 @@ class Provider(BaseModel):
     # How structured output is requested: tool call (pydantic-ai default), native JSON schema
     # (response_format) or JSON in the text. None keeps the pydantic-ai default.
     output_mode: Literal["tool", "native", "prompted"] | None = None
+    # The provider writes what it billed for a call into `usage` (Polza.ai: `cost_rub`): that sum
+    # is the call's cost; the price list stays as `list_cost_usd`. None — the price list only.
+    billed: Billed | None = None
 
 
 class Step(BaseModel):
@@ -111,7 +123,10 @@ class RolesConfig(BaseModel):
                         raise ConfigError(
                             f"{profile}.{role}: неизвестный провайдер «{step.provider}» в «{raw}»"
                         )
-        if self.rub_per_usd is None and any(p.currency == "RUB" for p in self.prices.values()):
+        if self.rub_per_usd is None and (
+            any(p.currency == "RUB" for p in self.prices.values())
+            or any(v.billed and v.billed.currency == "RUB" for v in self.providers.values())
+        ):
             raise ConfigError("prices: цены в рублях без rub_per_usd — не пересчитать в доллары")
         for raw in self.model_settings:
             step = Step.parse(raw)
@@ -170,10 +185,14 @@ class RolesConfig(BaseModel):
         if own is None:
             return None
         cost = (input_tokens * own.input + output_tokens * own.output) / 1_000_000
-        if own.currency == "RUB":
-            assert self.rub_per_usd is not None  # checked when roles.yaml is read
-            cost /= self.rub_per_usd
-        return cost
+        return self.usd(cost, own.currency)
+
+    def usd(self, amount: float, currency: Literal["USD", "RUB"]) -> float:
+        """An amount in dollars: roubles by `rub_per_usd`."""
+        if currency == "USD":
+            return amount
+        assert self.rub_per_usd is not None  # checked when roles.yaml is read
+        return amount / self.rub_per_usd
 
     def is_free(self, step: Step) -> bool:
         """Free tier provider, or an OpenRouter model whose id ends with ":free"."""
