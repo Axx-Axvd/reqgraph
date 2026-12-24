@@ -149,18 +149,36 @@ def test_a_criterion_raters_read_differently_is_dropped_from_the_score(tmp_path:
 
 
 def test_methods_are_compared_by_the_difference_of_means_with_an_interval() -> None:
-    scores = {f"P{i:02d}": (0.9 if i <= 5 else 0.5) + (i % 2) * 0.05 for i in range(1, 11)}
-    methods_of = {code: ("M1" if int(code[1:]) <= 5 else "B2") for code in scores}
-    c = blind.compare(scores, methods_of)
-    assert c["n"] == {"M1": 5, "B2": 5}
+    scores = {f"P{i:02d}": (0.9 if i <= 6 else 0.5) + (i % 2) * 0.05 for i in range(1, 13)}
+    key = {
+        code: ("M1" if int(code[1:]) <= 6 else "B2", f"run-{(int(code[1:]) + 1) // 2}")
+        for code in scores
+    }  # two processes per run
+    c = blind.compare(scores, key)
+    assert c["n"] == {"M1": 6, "B2": 6} and c["runs"] == {"M1": 3, "B2": 3}
     assert c["difference"] == round(c["mean"]["M1"] - c["mean"]["B2"], 4)
     assert 0 < c["low"] <= c["difference"] <= c["high"]
     try:
-        blind.compare(scores, {code: "M1" for code in scores})
+        blind.compare(scores, {code: ("M1", run) for code, (_, run) in key.items()})
     except ValueError as exc:
         assert "B2" in str(exc)
     else:
         raise AssertionError("both methods are needed")
+
+
+def test_the_bootstrap_draws_runs_so_processes_of_one_run_move_together() -> None:
+    # within a run both processes agree, runs differ: drawing runs keeps the pairs together,
+    # so the interval is wider than when processes are drawn one by one
+    values = [1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0]
+    scores = {f"P{i:02d}": v for i, v in enumerate(values * 2, 1)}
+    by_run = {
+        code: ("M1" if i <= 8 else "B2", f"r{(i + 1) // 2}") for i, code in enumerate(scores, 1)
+    }
+    by_process = {code: (m, code) for code, (m, _) in by_run.items()}
+    runs, processes = blind.compare(scores, by_run), blind.compare(scores, by_process)
+    assert runs["difference"] == processes["difference"] == 0.0
+    assert runs["runs"]["M1"] == 4 and processes["runs"]["M1"] == 8
+    assert runs["high"] - runs["low"] > processes["high"] - processes["low"]
 
 
 def test_a_rater_checks_the_file_and_the_key_opens_only_in_compare(tmp_path: Path) -> None:
@@ -193,6 +211,7 @@ def test_a_rater_checks_the_file_and_the_key_opens_only_in_compare(tmp_path: Pat
     )
     assert compared.exit_code == 0, compared.output
     assert "Разница M1 − B2" in compared.output
+    assert "по прогонам" in compared.output and "(H3)" in compared.output
 
 
 def test_the_report_adds_a_weighted_kappa_and_applicability_disputes(tmp_path: Path) -> None:
