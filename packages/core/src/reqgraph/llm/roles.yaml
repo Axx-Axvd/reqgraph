@@ -18,6 +18,9 @@ providers:
     key_env: GEMINI_API_KEY
     free: true
     supports_seed: false             # OpenAI-compatible endpoint rejects "seed" (400, checked 2026-10-23)
+  polza:                             # Polza.ai: the same models as OpenRouter, paid in roubles (author 24.12)
+    base_url: https://polza.ai/api/v1
+    key_env: POLZA_API_KEY           # in the cloud the proxy puts the key in; locally — .env
   ollama:
     base_url: http://localhost:11434/v1
     base_url_env: OLLAMA_BASE_URL
@@ -49,6 +52,11 @@ profiles:
     "*": [openrouter/deepseek/deepseek-v4-flash]   # every call on the user's key, no reserve on ours
     stakeholder: [openrouter/qwen/qwen3.8-27b]     # not used by the demo; kept for the family rule
     judge: [openrouter/qwen/qwen3.8-27b]
+  polza:                             # experiments while the OpenRouter account is banned (author 24.12):
+    # the models of cheap, another provider; cheap stays as it was (OpenRouter, the reserve)
+    "*": [polza/deepseek/deepseek-v4-flash, gemini/gemini-3.5-flash-lite]
+    stakeholder: [polza/qwen/qwen3.8-27b]
+    judge: [polza/qwen/qwen3.8-27b]
   local:                             # offline stand and smoke tests
     "*": [ollama/qwen3:4b]
 
@@ -67,17 +75,25 @@ embeddings:                          # recall: matching found requirements to th
   free: gemini/gemini-embedding-001  # Google AI Studio, free; 3072 numbers per text
   cheap: openrouter/google/gemini-embedding-001  # the same model, paid per token, no daily quota (author 10.11)
   byok: openrouter/google/gemini-embedding-001
+  polza: polza/google/gemini-embedding-001
   local: ollama/nomic-embed-text
 
-prices:                              # USD per 1M tokens, openrouter.ai 2026-11-02; genai-prices lacks them
-  openrouter/qwen/qwen3.8-27b: {input: 0.15, output: 1.875}
-  openrouter/deepseek/deepseek-v4-flash: {input: 0.091, output: 0.182}
+prices:                              # per 1M tokens; genai-prices lacks them
+  openrouter/qwen/qwen3.8-27b: {input: 0.15, output: 1.875}             # USD, openrouter.ai 2026-11-02
+  openrouter/deepseek/deepseek-v4-flash: {input: 0.091, output: 0.182}  # USD, openrouter.ai 2026-11-02
+  polza/qwen/qwen3.8-27b: {input: 9.90, output: 43.31, currency: RUB}            # polza.ai 2026-12-24
+  polza/deepseek/deepseek-v4-flash: {input: 8.66, output: 17.32, currency: RUB}  # polza.ai 2026-12-24
+# RUB prices in USD. Kept low on purpose: a lower rate gives more dollars, so --max-usd and the run
+# budget stop early rather than late. Set the Bank of Russia rate of the run's date before a matrix.
+rub_per_usd: 80
 
 model_settings:                      # request parameters per model (T-310), sent as extra_body
   # Qwen3.8-27B reasons before answering by default: ~1000-1600 output tokens a call. Without it the
   # simulator named as many requirements and the judge agreed with the author as well (kappa 0.815
   # on 43 labelled references) at 1/6-1/7 of the cost (evals/reports/*-2026-11-02-t310-*.json).
   openrouter/qwen/qwen3.8-27b: {extra_body: {reasoning: {enabled: false}}}
+  # Polza.ai says it takes `reasoning` like OpenRouter; check on one call before the run (T-310)
+  polza/qwen/qwen3.8-27b: {extra_body: {reasoning: {enabled: false}}}
 
 budget:                              # per run; REQGRAPH_RUN_BUDGET_USD overrides run_usd
   run_usd: 0.50
