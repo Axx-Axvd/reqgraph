@@ -200,7 +200,7 @@ def build(
             "",
             "### Разговор",
             "",
-            *conversation(graph),
+            *[part for said in conversation(graph) for part in (said, "")],
             "",
             "### Процесс",
             "",
