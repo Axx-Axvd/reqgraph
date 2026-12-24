@@ -1,11 +1,12 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | blind | label | agreement | human | pure``."""
+scenarios | interview | metrics | matrix | budget | blind | judge-check | label | agreement |
+human | pure``."""
 
 import asyncio
 import json
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 import typer
 
@@ -561,31 +562,234 @@ def blind_build_cmd(
     ],
     per_method: Annotated[int, typer.Option(help="процессов от метода")] = 15,
 ) -> None:
-    """Собрать package.md и ratings-template.csv в evals/validity/models; ключ — в .key.csv рядом
-    (в .gitignore, не открывать до конца оценки)."""
+    """Собрать package.md, package.html (страница для оценщика, без сети) и ratings-template.csv в
+    evals/validity/models; ключ и число пустых процессов по методам — в .key.csv и .sample.json
+    рядом (в .gitignore, не открывать до конца оценки)."""
     from reqgraph_evals import blind
 
     items = blind.build(runs, VALIDITY, VALIDITY / ".key.csv", per_method=per_method)
-    typer.echo(f"процессов в пакете: {len(items)} → {VALIDITY / 'package.md'}")
+    typer.echo(f"процессов в пакете: {len(items)} → {VALIDITY / 'package.md'}, package.html")
+    if len(items) < 2 * per_method:
+        typer.echo(f"меньше {2 * per_method}: процессов с шагами не хватило", err=True)
+
+
+@blind_app.command("check")
+def blind_check_cmd(
+    ratings: Annotated[Path, typer.Argument(help="ratings-<имя>.csv оценщика", exists=True)],
+    template: Annotated[
+        Path, typer.Option(help="шаблон пакета: коды процессов", exists=True, dir_okay=False)
+    ] = VALIDITY / "ratings-template.csv",
+) -> None:
+    """Проверить свой файл перед сдачей: все коды пакета, оценки 0, 1, 2 или н/п. Пустая клетка
+    считается н/п — команда перечисляет такие клетки. Чужой файл и ключ не открываются."""
+    from reqgraph_evals import blind
+
+    try:
+        marks = blind.read_ratings(ratings, blind.template_codes(template))
+    except blind.RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    empty = blind.blanks(ratings)
+    untouched = blind.unrated(marks)
+    typer.echo(f"{ratings.name}: процессов {len(marks)}, формат верен.")
+    if untouched:
+        typer.echo(f"Не оценены совсем (все пункты пусты или н/п): {', '.join(untouched)}")
+    if empty:
+        typer.echo(f"Пустые клетки (считаются н/п): {len(empty)} — {', '.join(empty[:20])}")
+
+
+def _agreement_text(r: dict[str, Any]) -> str:
+    per = ", ".join(f"{c} {v}" for c, v in r["by_criterion"].items())
+    dropped = ", ".join(r["dropped"]) or "нет"
+    return (
+        f"Процессов: {r['processes']}, пар оценок: {r['pairs']}. Каппа Коэна {r['kappa']} "
+        f"(95% интервал {r['low']}–{r['high']}). По пунктам: {per}. Исключены пункты (каппа "
+        f"ниже 0,2): {dropped}. Мера годится для H2 и H3 (нижняя граница ≥ 0,4): "
+        f"{'да' if r['usable'] else 'нет'}.\n\nДополнительно, вне правила решения: линейно "
+        f"взвешенная каппа {r['weighted_kappa']}; пар «н/п против оценки» (в каппу не входят) — "
+        + ", ".join(f"{c} {v}" for c, v in r["applicability"].items())
+        + ".\n"
+    )
 
 
 @blind_app.command("agree")
 def blind_agree_cmd(
     first: Annotated[Path, typer.Argument(help="ratings первого оценщика", exists=True)],
     second: Annotated[Path, typer.Argument(help="ratings второго оценщика", exists=True)],
+    template: Annotated[
+        Path, typer.Option(help="шаблон пакета: коды процессов", exists=True, dir_okay=False)
+    ] = VALIDITY / "ratings-template.csv",
+    out: Annotated[Path, typer.Option(help="папка отчёта")] = REPORTS,
 ) -> None:
-    """Каппа Коэна двух оценщиков с 95% интервалом бутстрепа и по пунктам; правило — в протоколе."""
+    """Каппа Коэна двух оценщиков с 95% интервалом бутстрепа и по пунктам; правило — в протоколе.
+    Ключ не открывается: это шаг до раскрытия методов."""
     from reqgraph_evals import blind
 
-    r = blind.agree(first, second)
-    usable = "да" if r["low"] >= 0.4 else "нет"
-    per = ", ".join(f"{c} {v}" for c, v in r["by_criterion"].items())
+    try:
+        r = blind.agree(first, second, codes=blind.template_codes(template))
+    except blind.RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    text = "# Согласие оценщиков процессов (T-613)\n\n" + _agreement_text(r)
+    (out / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+@blind_app.command("compare")
+def blind_compare_cmd(
+    first: Annotated[Path, typer.Argument(help="ratings первого оценщика", exists=True)],
+    second: Annotated[Path, typer.Argument(help="ratings второго оценщика", exists=True)],
+    key: Annotated[
+        Path, typer.Option(help="ключ пакета «код → метод»", exists=True, dir_okay=False)
+    ] = VALIDITY / ".key.csv",
+    template: Annotated[
+        Path, typer.Option(help="шаблон пакета: коды процессов", exists=True, dir_okay=False)
+    ] = VALIDITY / "ratings-template.csv",
+    out: Annotated[Path, typer.Option(help="папка отчёта")] = REPORTS,
+) -> None:
+    """После сдачи обеих оценок: согласие и разница средних M1 − B2 с 95% интервалом бутстрепа по
+    процессам (протокол, «Что считаем», п. 3). Открывает ключ — до сдачи обеих оценок не запускать.
+    Тест и поправка — по плану анализа T-614."""
+    from reqgraph_evals import blind
+
+    try:
+        r = blind.agree(first, second, codes=blind.template_codes(template))
+    except blind.RatingsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    c = blind.compare(r["scores"], blind.read_key(key))
     text = (
-        f"# Согласие оценщиков процессов (T-613)\n\nПроцессов: {r['processes']}, пар оценок: "
-        f"{r['pairs']}. Каппа Коэна {r['kappa']} (95% интервал {r['low']}–{r['high']}). "
-        f"По пунктам: {per}. Мера годится для H2 и H3 (нижняя граница ≥ 0,4): {usable}.\n"
+        "# Согласие оценщиков и сравнение методов по процессам (T-613)\n\n"
+        + _agreement_text(r)
+        + f"\nM1: {c['n']['M1']} процессов, средняя оценка {c['mean']['M1']}. B2: {c['n']['B2']} "
+        f"процессов, {c['mean']['B2']}. Разница M1 − B2: {c['difference']} (95% интервал "
+        f"{c['low']}–{c['high']}). "
+        + (
+            "Мера годится — разница идёт в H2 и H3.\n"
+            if r["usable"]
+            else "Мера не годится — H2 и H3 только по проверкам, с ограничением в тексте.\n"
+        )
     )
-    (REPORTS / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    (out / f"models-validity-{date.today().isoformat()}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+judge_app = typer.Typer(
+    no_args_is_help=True,
+    help="Проверка судьи (T-608): слепой пакет для двух разметчиков, согласие и правило решения.",
+)
+app.add_typer(judge_app, name="judge-check")
+JUDGE = REPORTS.parent / "validity" / "judge"
+JUDGE_FULL = REPORTS.parent / "validity" / "judge-full"
+
+
+@judge_app.command("build")
+def judge_build_cmd(
+    pairs: Annotated[
+        Path, typer.Option(help="пары судьи сохранённой dev-матрицы", exists=True, dir_okay=False)
+    ] = REPORTS / "labels" / "pairs-results-2026-11-05-cheap-dev-v1-cheap.csv",
+    per_method: Annotated[int, typer.Option(min=1, help="эталонов от метода")] = 40,
+) -> None:
+    """Собрать package.md, package.json и labels-template.csv в evals/validity/judge; ключ — в
+    .key.csv рядом (в .gitignore, не открывать до конца разметки). Без сети и без LLM."""
+    from reqgraph_evals import judgecheck
+
+    keys = judgecheck.build(pairs, JUDGE, JUDGE / ".key.csv", per_method=per_method)
+    typer.echo(f"эталонов в пакете: {len(keys)} -> {JUDGE / 'package.md'}")
+
+
+@judge_app.command("full-build")
+def judge_full_build_cmd(
+    pairs: Annotated[Path, typer.Option(help="пары судьи этих прогонов", exists=True)],
+    runs: Annotated[
+        Path,
+        typer.Option(help="проекты прогонов: <метод>/<случай>/", exists=True, file_okay=False),
+    ],
+    per_method: Annotated[int, typer.Option(min=1, help="эталонов от метода")] = 8,
+) -> None:
+    """Пакет «совпадение во всём списке»: эталон и все требования итогового графа, в
+    evals/validity/judge-full; ключ — в .key.csv рядом. Нужны сохранённые проекты прогонов."""
+    from reqgraph.graph.store import FileStore
+
+    from reqgraph_evals import judgecheck
+    from reqgraph_evals.metrics.recall import found_requirements
+
+    def hidden(scenario: str) -> list[tuple[str, str]]:
+        sc = scenario_files.load_scenario(scenario)  # a test scenario raises: it stays sealed
+        return [(h.id, h.statement) for h in sc.hidden.requirements]
+
+    def found(project: Path) -> list[tuple[str, str]]:
+        return [(f.id, f.text) for f in found_requirements(FileStore(project).load().graph)]
+
+    keys = judgecheck.build_full(
+        pairs,
+        runs,
+        JUDGE_FULL,
+        JUDGE_FULL / ".key.csv",
+        hidden=hidden,
+        found=found,
+        per_method=per_method,
+    )
+    typer.echo(f"эталонов в пакете: {len(keys)} -> {JUDGE_FULL / 'package.md'}")
+
+
+@judge_app.command("label")
+def judge_label_cmd(
+    rater: Annotated[str, typer.Option(help="имя разметчика латиницей: файл labels-<имя>.csv")],
+    package: Annotated[
+        Path, typer.Argument(help="папка пакета", exists=True, file_okay=False)
+    ] = JUDGE,
+) -> None:
+    """Разметка в терминале: f — полностью, p — частично, n — нет, затем комментарий (в полном
+    списке — сначала номера совпавших требований); q — закончить, ответы сохраняются сразу."""
+    from reqgraph_evals import judgecheck
+
+    out = package / f"labels-{rater}.csv"
+    done = judgecheck.label(package, out, input, echo=typer.echo)
+    typer.echo(f"размечено: {done} -> {out}")
+
+
+@judge_app.command("agree")
+def judge_agree_cmd(
+    first: Annotated[Path, typer.Argument(help="labels первого разметчика", exists=True)],
+    second: Annotated[Path, typer.Argument(help="labels второго разметчика", exists=True)],
+    consensus: Annotated[
+        Path | None, typer.Option(help="общее решение после обсуждения (consensus.csv)")
+    ] = None,
+    full_labels: Annotated[
+        Path | None, typer.Option(help="общее решение по полному списку (judge-full)")
+    ] = None,
+) -> None:
+    """Без --consensus: согласие людей и consensus.csv для обсуждения расхождений. С ним: судья
+    против людей, по методам и характерам, правило решения; отчёт в reports/judge-validity-*.md."""
+    from reqgraph_evals import judgecheck
+
+    key = first.parent / ".key.csv"
+    try:
+        result = judgecheck.agree(first, second, key, consensus)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    if consensus is None:
+        target = first.parent / "consensus.csv"
+        if target.exists():
+            typer.echo(f"{target} уже есть, не перезаписываю", err=True)
+        else:
+            judgecheck.consensus_template(
+                judgecheck.read_labels(first), judgecheck.read_labels(second), target
+            )
+            typer.echo(f"расхождения для обсуждения -> {target}")
+    found = None
+    if full_labels is not None:
+        found = judgecheck.outside(full_labels, full_labels.parent / ".key.csv")
+    text = judgecheck.report(result, found)
+    if consensus is not None:
+        out = REPORTS / f"judge-validity-{date.today().isoformat()}.md"
+        out.write_text(text, encoding="utf-8")
+        (out.with_suffix(".json")).write_text(
+            json.dumps({"agree": result, "outside": found}, ensure_ascii=False, indent=1) + "\n",
+            encoding="utf-8",
+        )
     typer.echo(text)
 
 

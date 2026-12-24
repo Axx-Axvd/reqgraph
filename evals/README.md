@@ -37,6 +37,19 @@ uv run reqgraph-evals pure check evals/reports/labels/pure-groups-2026-11-18.csv
 
 Нужны внешние программы `pdftotext` (poppler) и `soffice` (LibreOffice); без них команда сообщает, что текст не извлечь.
 
+## Верен ли процесс разговору — оценка двумя людьми (T-613)
+
+Протокол и правило решения — `evals/validity/models-protocol.md` (записаны до оценки). LLM в этих шагах не участвует.
+
+```
+uv run reqgraph-evals blind build --runs evals/runs/matrix/<запуск>   # пакет из прогонов M1 и B2: package.md, package.html, ratings-template.csv; ключ и число пустых процессов — в .key.csv и .sample.json (не открывать до конца оценки)
+uv run reqgraph-evals blind check ratings-<имя>.csv                     # оценщик проверяет свой файл: все коды, оценки 0/1/2/н/п, пустые клетки
+uv run reqgraph-evals blind agree ratings-a.csv ratings-b.csv           # согласие без ключа: каппа с интервалом, по пунктам, исключённые пункты
+uv run reqgraph-evals blind compare ratings-a.csv ratings-b.csv         # после сдачи обеих оценок: открывает ключ, разница M1 − B2 с интервалом
+```
+
+`package.html` открывается в браузере без сети: оценки сохраняются в браузере, кнопка скачивает `ratings-<имя>.csv` в столбцах шаблона.
+
 ## Пилот «человек вместо симулятора» (T-306)
 
 Человек отвечает интервьюеру по карточке dev-сценария, вместо симулятора. Интервью идёт по одному ходу за вызов, между вызовами ждёт в чекпоинте (пауза и продолжение, как у `reqgraph interview`):
@@ -80,6 +93,18 @@ uv run python -m reqgraph_evals.judgeprobe --reasoning off --out reports/judgepr
 ```
 
 `--reasoning` подставляет параметр OpenRouter `reasoning` для измеряемой модели только на время прогона (`on` — без параметра, как у провайдера по умолчанию; `low` — короткие рассуждения; `off` — без рассуждений); постоянная настройка — `model_settings` в `roles.yaml`. `judgeprobe` заново решает эталоны, размеченные автором (`labels/*check-dev03*`, `labels/*v8-levels*`), с теми же кандидатами и промптом судьи и считает каппу с человеком, токены и $. Нужна сеть.
+
+## Проверка судьи двумя людьми (T-608)
+
+Протокол, правила разметки и правило решения — `validity/judge-protocol.md`. Без сети и без LLM: вердикты судьи берутся из сохранённых пар.
+
+```bash
+uv run reqgraph-evals judge-check build                     # 200 эталонов dev-матрицы 05.11, по 40 на метод, страты «характер × вердикт»; ключ — validity/judge/.key.csv (не открывать)
+uv run reqgraph-evals judge-check label --rater <имя>       # разметка в терминале: f / p / n и комментарий, q — пауза; файл validity/judge/labels-<имя>.csv
+uv run reqgraph-evals judge-check agree validity/judge/labels-a.csv validity/judge/labels-b.csv                                   # люди между собой и consensus.csv для обсуждения
+uv run reqgraph-evals judge-check agree validity/judge/labels-a.csv validity/judge/labels-b.csv --consensus validity/judge/consensus.csv [--full-labels validity/judge-full/consensus.csv]   # судья против людей, по методам, правило; reports/judge-validity-<дата>.md
+uv run reqgraph-evals judge-check full-build --pairs <pairs.csv> --runs <проекты>   # 40 эталонов со всеми требованиями графа; нужны сохранённые проекты прогонов
+```
 
 ## Метрики и results.csv (T-304)
 
