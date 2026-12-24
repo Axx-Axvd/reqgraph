@@ -1,6 +1,7 @@
 """T-614: paired comparison over scenarios, effect sizes, Holm and power — on synthetic data."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -140,3 +141,48 @@ def test_spread_without_repeats_gives_zero_sigma_not_an_error() -> None:
     got = stats.spread(_rows({("M2", "s1"): [0.5], ("B3", "s1"): [0.4]}), "recall", "M2", "B3")
     assert got.sigma == 0.0 and got.tau == 0.0 and not math.isnan(got.observed_gap_sd)
     assert got.scenarios == 1
+
+
+def _csv(path: Path, rows: list[dict[str, str]]) -> Path:
+    import csv as _csv_mod
+
+    names = [
+        "run",
+        "scenario",
+        "character",
+        "method",
+        "turns",
+        "attempt",
+        "recall",
+        "fallback_calls",
+        "error",
+    ]
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = _csv_mod.DictWriter(fh, names)
+        writer.writeheader()
+        writer.writerows([{n: r.get(n, "") for n in names} for r in rows])
+    return path
+
+
+def test_failed_runs_follow_the_plan(tmp_path: Path) -> None:
+    """Plan, section 4 (author 24.12): a provider failure is run once more — left out after the
+    first, 0 after the second; a method's failure — 0; not started for the $ limit — left out."""
+    base = {"scenario": "s1", "character": "c", "method": "M1", "fallback_calls": "0"}
+    path = _csv(
+        tmp_path / "r.csv",
+        [
+            {**base, "run": "ok", "turns": "12", "recall": "0.5"},
+            {**base, "run": "method", "turns": "7", "error": "ValidationError: x"},
+            {**base, "run": "provider1", "turns": "7", "error": "ModelHTTPError: 503"},
+            {**base, "run": "provider2", "turns": "0", "attempt": "2", "error": "TimeoutError: "},
+            {**base, "run": "limit", "turns": "0", "error": stats.LIMIT_SPENT + ": $1"},
+            {**base, "run": "reserve", "turns": "12", "recall": "0.9", "fallback_calls": "2"},
+        ],
+    )
+    main = stats.select([path])
+    assert [r["run"] for r in main.rows] == ["ok", "method", "provider2", "reserve"]
+    assert (main.failed_as_zero, main.restart, main.not_started) == (2, 1, 1)
+    assert stats.scenario_means(main.rows, "recall")["M1"]["s1"] == pytest.approx(1.4 / 4)
+    dropped = stats.select([path], failed="drop", fallback=False)
+    assert [r["run"] for r in dropped.rows] == ["ok"] and dropped.fallback_left_out == 1
+    assert "с метрикой 0 — 2" in stats.selection_markdown(main)

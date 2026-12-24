@@ -1660,6 +1660,7 @@ dependencies = [
     { name = "jinja2" },
     { name = "pydantic-evals" },
     { name = "reqgraph" },
+    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -1667,6 +1668,7 @@ requires-dist = [
     { name = "jinja2", specifier = "==3.1.6" },
     { name = "pydantic-evals", specifier = "==2.60.0" },
     { name = "reqgraph", editable = "packages/core" },
+    { name = "scipy", specifier = "==1.18.1" },
 ]
 
 [[package]]
