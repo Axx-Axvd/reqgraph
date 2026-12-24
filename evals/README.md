@@ -81,6 +81,18 @@ uv run python -m reqgraph_evals.judgeprobe --reasoning off --out reports/judgepr
 
 `--reasoning` подставляет параметр OpenRouter `reasoning` для измеряемой модели только на время прогона (`on` — без параметра, как у провайдера по умолчанию; `low` — короткие рассуждения; `off` — без рассуждений); постоянная настройка — `model_settings` в `roles.yaml`. `judgeprobe` заново решает эталоны, размеченные автором (`labels/*check-dev03*`, `labels/*v8-levels*`), с теми же кандидатами и промптом судьи и считает каппу с человеком, токены и $. Нужна сеть.
 
+## Проверка судьи двумя людьми (T-608)
+
+Протокол, правила разметки и правило решения — `validity/judge-protocol.md`. Без сети и без LLM: вердикты судьи берутся из сохранённых пар.
+
+```bash
+uv run reqgraph-evals judge-check build                     # 200 эталонов dev-матрицы 05.11, по 40 на метод, страты «характер × вердикт»; ключ — validity/judge/.key.csv (не открывать)
+uv run reqgraph-evals judge-check label --rater <имя>       # разметка в терминале: f / p / n и комментарий, q — пауза; файл validity/judge/labels-<имя>.csv
+uv run reqgraph-evals judge-check agree validity/judge/labels-a.csv validity/judge/labels-b.csv                                   # люди между собой и consensus.csv для обсуждения
+uv run reqgraph-evals judge-check agree validity/judge/labels-a.csv validity/judge/labels-b.csv --consensus validity/judge/consensus.csv [--full-labels validity/judge-full/consensus.csv]   # судья против людей, по методам, правило; reports/judge-validity-<дата>.md
+uv run reqgraph-evals judge-check full-build --pairs <pairs.csv> --runs <проекты>   # 40 эталонов со всеми требованиями графа; нужны сохранённые проекты прогонов
+```
+
 ## Метрики и results.csv (T-304)
 
 ```bash
