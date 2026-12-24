@@ -50,7 +50,8 @@
 - uv run reqgraph-evals human card|start|answer|finish|page   # пилот «человек вместо симулятора» (T-306): один ход за вызов, страница evals/human/page.html (evals/README.md)
 - uv run reqgraph-evals groups [сценарии] [--check]   # разметка «типовое / уникальное» (T-308): t / u / ? / q, ответ сразу в hidden.yaml
 - uv run reqgraph-evals pure sample|show|report|check   # свой подсчёт типовых требований на документах PURE (T-308; нужны pdftotext и soffice, документы — вне репозитория)
-- uv run reqgraph-evals matrix --methods M2,M1,B1,B2,B3 [--scenarios dev-01,...] [--characters] [--repeat] [--max-turns] [--it-level 0,1,3] [--max-usd 1] [--resume <progress.jsonl>]   # матрица 09_eval: интервью с симулятором и метрики, results-*.csv со сводкой и графиками; --max-usd — лимит $ на весь запуск; A1-A3 — абляции M2 (нужна сеть, гоняется в облачной сессии; test-сценарии — только в S6)
+- uv run reqgraph-evals matrix --profile <профиль> --methods M2,M1,B1,B2,B3 [--scenarios dev-01,...] [--characters] [--repeat] [--max-turns] [--it-level 0,1,3] [--max-usd 1] [--resume <progress.jsonl>]   # матрица 09_eval: интервью с симулятором и метрики, results-*.csv со сводкой и графиками; --max-usd — лимит $ на весь запуск; A1-A3 — абляции M2 (нужна сеть, гоняется в облачной сессии; test-сценарии — только в S6; --profile обязателен, решение автора 24.12)
+- uv run reqgraph-evals archive <results-…> --to <папка>   # проекты прогонов запуска — zip вне репозитория, sha256 в отчёт; копия — в GitHub Release runs-<имя> (решение автора 24.12)
 - uv run reqgraph-evals stats compare <results.csv...> --test H1:recall_k12:M2:B3 [--alternative] [--name] | stats power <results.csv...> --metric --a --b   # сравнение методов по сценариям (Wilcoxon, эффект, Холм) и мощность по dev (T-614)
 - uv run reqgraph-evals analyst --repeat 5 [--save-runs] [--no-brief]   # Analyst на 3 dev-брифах: валидность патча, нарушения ISO-001/003, требования по видам, найденные факты брифа (судья) и разброс ФТ по правилу T-311 (нужна сеть)
 - uv run reqgraph-evals modeler --repeat 3  # Analyst → Modeler на 3 dev-брифах: SCH-002 за ≤ 3 ответа, доля без SND-001 (нужна сеть)
@@ -115,7 +116,7 @@
 - Офлайн-стенд для защиты (docker compose, профиль local, replay) должен работать без сети.
 - Одна BPMN-схема — одна страница А4 альбомная, текст не мельче 6 pt (решение автора; SND-004, экспорт).
 - Каждый прогон ограничен бюджетом (REQGRAPH_RUN_BUDGET_USD); платные модели — только
-  в экспериментах, общий потолок $20 в месяц. В разработке — профиль free или local.
+  в экспериментах, общий потолок $20 в месяц. В разработке — профиль free или local. Пока аккаунт OpenRouter заблокирован, эксперименты идут на профиле polza (те же модели через Polza.ai, ключ POLZA_API_KEY); cheap — резерв.
 
 ## Честность эксперимента
 - Все методы (B1-B3, M1, M2, абляции) — на одной модели, с одинаковыми входами и бюджетом.
