@@ -129,3 +129,11 @@ def test_main_writes_the_summary_and_exits_1_when_blocked(
     body = tmp_path / "body.md"
     body.write_text(APPROVED, encoding="utf-8")
     assert pr_class.main(["--files", str(files), "--author", "x", "--body", str(body)]) == 0
+
+
+def test_a_merge_pause_stops_everything_but_fix_main() -> None:
+    paused = pr_class.gate(pr_class.Verdict("auto-docs"), "", [], "success", "dev-прогон")
+    assert paused.blocked and "пауза" in paused.blocked[0]
+    assert not pr_class.gate(
+        pr_class.Verdict("auto-docs"), "", ["fix-main"], "success", "dev-прогон"
+    ).blocked

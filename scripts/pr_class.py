@@ -7,7 +7,8 @@ The class comes from the changed paths and the PR author, never from the PR auth
 - ``author`` needs the author's decision: a line ``Approved-by-author: <link>`` in the PR body.
 
 The rules live in ``.github/pr-class.yml``. The gate also fails while the last finished ``ci``
-run on main is red, unless the PR has the ``fix-main`` label. Run in CI by
+run on main is red or an open issue with the ``merge-pause`` label exists (an experiment run is
+going), unless the PR has the ``fix-main`` label. Run in CI by
 ``.github/workflows/pr-class.yml``:
 
     uv run --no-project --with pyyaml python scripts/pr_class.py --files changed.txt \
@@ -108,7 +109,9 @@ def _classify_dependabot(
     return Verdict("author", [f"Dependabot, {update_type or 'тип обновления неизвестен'}"])
 
 
-def gate(verdict: Verdict, body: str, labels: list[str], main_ci: str) -> Verdict:
+def gate(verdict: Verdict, body: str, labels: list[str], main_ci: str, paused: str = "") -> Verdict:
+    if paused and "fix-main" not in labels:
+        verdict.blocked.append(f"пауза слияний: {paused}")
     if main_ci not in GREEN_MAIN and "fix-main" not in labels:
         verdict.blocked.append(
             f"main красный (последний ci: {main_ci}): сливается только PR с меткой fix-main"
@@ -143,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--body", type=Path, help="PR body")
     p.add_argument("--labels", default="")
     p.add_argument("--main-ci", default="")
+    p.add_argument("--paused", default="", help="title of the open merge-pause issue, if any")
     p.add_argument("--rules", type=Path, default=RULES)
     a = p.parse_args(argv)
 
@@ -150,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     files = [f.strip() for f in a.files.read_text(encoding="utf-8").splitlines() if f.strip()]
     body = a.body.read_text(encoding="utf-8") if a.body and a.body.exists() else ""
     verdict = classify(files, a.author, rules, a.update_type, a.prev_version, _csv(a.dependencies))
-    verdict = gate(verdict, body, _csv(a.labels), a.main_ci)
+    verdict = gate(verdict, body, _csv(a.labels), a.main_ci, a.paused)
     text = report(verdict)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     print(text)
