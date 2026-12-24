@@ -37,6 +37,19 @@ uv run reqgraph-evals pure check evals/reports/labels/pure-groups-2026-11-18.csv
 
 Нужны внешние программы `pdftotext` (poppler) и `soffice` (LibreOffice); без них команда сообщает, что текст не извлечь.
 
+## Верен ли процесс разговору — оценка двумя людьми (T-613)
+
+Протокол и правило решения — `evals/validity/models-protocol.md` (записаны до оценки). LLM в этих шагах не участвует.
+
+```
+uv run reqgraph-evals blind build --runs evals/runs/matrix/<запуск>   # пакет из прогонов M1 и B2: package.md, package.html, ratings-template.csv; ключ и число пустых процессов — в .key.csv и .sample.json (не открывать до конца оценки)
+uv run reqgraph-evals blind check ratings-<имя>.csv                     # оценщик проверяет свой файл: все коды, оценки 0/1/2/н/п, пустые клетки
+uv run reqgraph-evals blind agree ratings-a.csv ratings-b.csv           # согласие без ключа: каппа с интервалом, по пунктам, исключённые пункты
+uv run reqgraph-evals blind compare ratings-a.csv ratings-b.csv         # после сдачи обеих оценок: открывает ключ, разница M1 − B2 с интервалом
+```
+
+`package.html` открывается в браузере без сети: оценки сохраняются в браузере, кнопка скачивает `ratings-<имя>.csv` в столбцах шаблона.
+
 ## Пилот «человек вместо симулятора» (T-306)
 
 Человек отвечает интервьюеру по карточке dev-сценария, вместо симулятора. Интервью идёт по одному ходу за вызов, между вызовами ждёт в чекпоинте (пауза и продолжение, как у `reqgraph interview`):
