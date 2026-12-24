@@ -38,7 +38,9 @@ jobs:
           test -n "$PROJECT_REF" || { echo "нет переменной SUPABASE_PROJECT_REF (docs/setup/deploy.md)"; exit 1; }
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "нет секрета SUPABASE_ACCESS_TOKEN"; exit 1; }
           test -n "$SUPABASE_DB_PASSWORD" || { echo "нет секрета SUPABASE_DB_PASSWORD"; exit 1; }
-      - run: pnpm supabase link --project-ref "$PROJECT_REF"
+      - run: pnpm supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      # --linked and --yes work in CLI 2.x and 3.x: since 3.0 db push targets the local stack by default
+      # and a hosted change needs --yes in CI. Switch to --remote after the move to 3.x.
       - name: what will be applied
-        run: pnpm supabase db push --dry-run
-      - run: pnpm supabase db push
+        run: pnpm supabase db push --linked --dry-run --password "$SUPABASE_DB_PASSWORD"
+      - run: pnpm supabase db push --linked --yes --password "$SUPABASE_DB_PASSWORD"
