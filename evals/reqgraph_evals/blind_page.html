@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Верен ли процесс разговору — оценка (T-613)</title>
+<meta name="claude:search" content="Страница оценки: разговор слева, процесс по нему справа, шесть оценок 0–2 по каждому процессу. Оценки сохраняются сами, в конце — файл CSV.">
 <style>
 /* Works offline: no fonts or scripts from the network. One process per card: the conversation on
    the left, the process on the right, the six marks below. */
@@ -51,8 +52,8 @@ input[type=text] { font: inherit; padding: 6px 8px; border: 1px solid var(--line
   border-radius: 6px; background: transparent; color: inherit; }
 button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
   background: var(--accent); color: var(--paper); cursor: pointer; }
-#status { color: var(--muted); }
-#status.warn { color: var(--warn); }
+#status, #left { color: var(--muted); }
+#status.warn, #left.warn { color: var(--warn); }
 table { border-collapse: collapse; }
 td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 </style>
@@ -61,6 +62,7 @@ td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 <header>
   <h1>Верен ли процесс разговору</h1>
   <label>Ваше имя (латиницей): <input type="text" id="rater" autocomplete="off"></label>
+  <span id="left" aria-live="polite"></span>
   <span id="status" aria-live="polite"></span>
   <button type="button" id="save">Скачать ratings-&lt;имя&gt;.csv</button>
 </header>
@@ -70,17 +72,30 @@ td, th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
   <b>2</b> — да, <b>1</b> — частично, <b>0</b> — нет, <b>н/п</b> — неприменимо (например, в разговоре
   не было развилок). Правила — <code>evals/validity/models-protocol.md</code>. Не обсуждайте оценки со
   вторым оценщиком, пока оба не сдали файлы.</p>
-  <p>Оценки сохраняются в этом браузере сами. Когда всё заполнено, нажмите «Скачать» и отправьте файл.</p>
+  <p>Оценки сохраняются сами: можно закрыть страницу и продолжить позже. На странице в Claude
+  достаточно написать в чат «оценил»: файл соберёт Claude. Если страница открыта из файла, в конце
+  нажмите «Скачать» и пришлите файл в чат. Свои оценки видите только вы.</p>
   <table id="legend"></table>
 </section>
 <!--ITEMS-->
+<section class="intro" id="copybox" hidden><p>Файл не скачался? Скопируйте текст ниже и пришлите его.</p><textarea rows="8" readonly aria-label="Текст файла"></textarea></section>
 </main>
+<script>/*STORE*/</script>
 <script>
 const CRITERIA = /*CRITERIA*/[];
 const MARKS = ["2", "1", "0", "н/п"];
 const items = [...document.querySelectorAll(".item")];
-const store = "t613:" + items.map(i => i.dataset.code).join(",");
-const saved = JSON.parse(localStorage.getItem(store) || "{}");
+const key = "t613:" + items.map(i => i.dataset.code).join(",");
+const store = makeStore(key + ":v2", { onRemote: paint, status: document.getElementById("status") });
+// answers kept by the first version of this page (a plain object under `key`) are carried over
+try {
+  const old = JSON.parse(localStorage.getItem(key) || "null");
+  if (old && !Object.keys(store.data.answers).length) {
+    store.data.rater = old._rater || ""; delete old._rater; store.data.answers = old;
+  }
+} catch { /* no storage */ }
+const saved = new Proxy({}, { get: (_, k) => store.data.answers[k],
+  set: (_, k, v) => { store.data.answers[k] = v; return true; } });
 
 const legend = document.getElementById("legend");
 for (const [key, title] of CRITERIA) legend.insertAdjacentHTML("beforeend",
@@ -107,8 +122,19 @@ for (const item of items) {
   box.append(note);
 }
 const rater = document.getElementById("rater");
-rater.value = saved._rater || "";
-rater.addEventListener("input", () => { saved._rater = rater.value; keep(); });
+rater.value = store.data.rater || "";
+rater.addEventListener("input", () => { store.data.rater = rater.value; keep(); });
+
+function paint() {  // answers loaded from Claude after the page was drawn
+  rater.value = store.data.rater || "";
+  for (const item of items) {
+    const code = item.dataset.code, m = (saved[code] ??= {});
+    item.querySelectorAll("input[type=radio]").forEach(r => {
+      r.checked = m[r.name.slice(code.length + 1)] === r.value; });
+    item.querySelector("textarea").value = m.comment || "";
+  }
+  keep(true);
+}
 
 function missing() {
   const out = [];
@@ -120,30 +146,33 @@ function missing() {
   }
   return out;
 }
-function keep() {
-  localStorage.setItem(store, JSON.stringify(saved));
-  const left = missing(), status = document.getElementById("status");
+function keep(quiet) {
+  if (!quiet) store.save();
+  const left = missing(), status = document.getElementById("left");
   status.textContent = left.length ? `Не заполнено: ${left.length} — ${left.slice(0, 5).join(", ")}` +
     (left.length > 5 ? "…" : "") : "Всё заполнено";
   status.className = left.length ? "warn" : "";
 }
 function cell(v) { return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; }
-document.getElementById("save").addEventListener("click", () => {
-  const left = missing(), name = rater.value.trim().replace(/[^A-Za-z0-9_-]/g, "");
-  if (!name) { rater.focus(); keep(); return; }
-  if (left.length && !confirm(`Не заполнено: ${left.join(", ")}. Всё равно скачать?`)) return;
+store.csv = () => {
   const lines = [["code", ...CRITERIA.map(c => c[0]), "comment"].join(",")];
   for (const item of items) {
-    const code = item.dataset.code, m = saved[code];
+    const code = item.dataset.code, m = saved[code] || {};
     lines.push([code, ...CRITERIA.map(([key]) => m[key] || ""), cell(m.comment || "")].join(","));
   }
-  const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv;charset=utf-8" });
-  const a = Object.assign(document.createElement("a"),
-    { href: URL.createObjectURL(blob), download: `ratings-${name}.csv` });
-  a.click();
-  URL.revokeObjectURL(a.href);
+  return lines.join("\n") + "\n";
+};
+document.getElementById("save").addEventListener("click", async () => {
+  missing();
+  const name = rater.value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+  if (!name) { rater.focus(); return; }
+  if (!(await store.download(`ratings-${name}.csv`))) {
+    const box = document.getElementById("copybox");
+    box.hidden = false; box.querySelector("textarea").value = store.csv();
+  }
 });
-keep();
+keep(true);
+store.connect();
 </script>
 </body>
 </html>

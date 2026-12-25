@@ -1,6 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
 scenarios | interview | metrics | matrix | budget | blind | judge-check | label | agreement |
-human | pure | simvalid``."""
+human | pure | simvalid | page``."""
 
 import asyncio
 import json
@@ -1280,3 +1280,76 @@ def simvalid_extra_cmd(
     from reqgraph_evals import simvalid
 
     typer.echo(json.dumps(simvalid.extra_facts(marks, key), ensure_ascii=False, indent=2))
+
+
+page_app = typer.Typer(
+    no_args_is_help=True,
+    help="Страницы ручной разметки вместо терминала: одна карточка за раз, ответы сохраняются "
+    "сами, файл — тот же CSV, что читают команды подсчёта.",
+)
+app.add_typer(page_app, name="page")
+
+
+def _write_page(out: Path, text: str) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(f"страница -> {out}")
+
+
+@page_app.command("judge")
+def page_judge_cmd(
+    package: Annotated[
+        Path, typer.Argument(help="папка пакета judge-check: judge или judge-full", file_okay=False)
+    ],
+    out: Annotated[
+        Path | None, typer.Option(help="файл страницы; по умолчанию page.html в пакете")
+    ] = None,
+) -> None:
+    """T-608: пакет судьи как страница; файл ответов — labels-<имя>.csv для judge-check agree."""
+    from reqgraph_evals import labelpage
+
+    _write_page(out or package / "page.html", labelpage.judge_page(package))
+
+
+@page_app.command("extra")
+def page_extra_cmd(
+    sheet: Annotated[Path, typer.Argument(help="extra-sheet.csv", exists=True)] = SIMVALID
+    / "extra-sheet.csv",
+    out: Annotated[Path, typer.Option(help="файл страницы")] = SIMVALID / "extra-page.html",
+) -> None:
+    """T-609: слепой лист лишних фактов как страница; файл — extra-<имя>.csv для simvalid extra."""
+    from reqgraph_evals import labelpage
+
+    _write_page(out, labelpage.extra_page(sheet))
+
+
+@page_app.command("groups")
+def page_groups_cmd(
+    out: Annotated[Path, typer.Option(help="файл страницы (не в репозиторий для test)")],
+    scenarios: Annotated[
+        str, typer.Argument(help="сценарии через запятую; test — все test-сценарии")
+    ] = "test",
+    root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
+) -> None:
+    """T-308: «типовое / уникальное» для требований без метки. Для test страницу собирает только
+    задача labelling-pages в GitHub Actions: тексты видит один автор."""
+    from reqgraph_evals import labelpage
+
+    ids = (
+        scenario_files.scenario_ids(split="test")
+        if scenarios == "test"
+        else [s.strip() for s in scenarios.split(",") if s.strip()]
+    )
+    _write_page(out, labelpage.groups_page(ids, root=root))
+
+
+@page_app.command("groups-apply")
+def page_groups_apply_cmd(
+    answers: Annotated[Path, typer.Argument(help="groups-<имя>.csv со страницы", exists=True)],
+    root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
+) -> None:
+    """Записать ответы страницы в hidden.yaml; печатает только числа, тексты не показывает."""
+    from reqgraph_evals import labelpage
+
+    done = labelpage.apply_groups(answers, root=root)
+    typer.echo(f"записано: типовых {done['typical']}, уникальных {done['unique']}")
