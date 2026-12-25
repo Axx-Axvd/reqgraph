@@ -97,14 +97,22 @@ def classify(
     return Verdict("auto-docs", ["только документы"])
 
 
-def body_versions(body: str) -> dict[str, str]:
-    """Previous version of each package from the lines ``Updates `<name>` from <prev> to <new>``
-    of a Dependabot PR body. A package named with two different previous versions is left out:
-    the classifier then knows nothing about it and sends the PR to the author."""
-    seen: dict[str, set[str]] = {}
-    for name, prev, _new in BODY_UPDATE.findall(body):
-        seen.setdefault(name, set()).add(prev)
-    return {name: prevs.pop() for name, prevs in seen.items() if len(prevs) == 1}
+def body_versions(body: str) -> dict[str, tuple[str, str]]:
+    """(previous, new) version of each package from the lines ``Updates `<name>` from <prev> to
+    <new>`` of a Dependabot PR body, without a leading ``v``. A package named with two different
+    pairs is left out: the classifier then knows nothing about it and sends the PR to the author.
+
+    Trust: anyone with write access can edit the body of a Dependabot PR (pr-class re-runs on
+    ``edited``). Such a person can already add an Approved-by-author line, so this gives no new
+    power; the major-part check in ``_classify_dependabot`` still stops a crude forgery."""
+    seen: dict[str, set[tuple[str, str]]] = {}
+    for name, prev, new in BODY_UPDATE.findall(body):
+        seen.setdefault(name, set()).add((prev.removeprefix("v"), new.removeprefix("v")))
+    return {name: pairs.pop() for name, pairs in seen.items() if len(pairs) == 1}
+
+
+def _major(version: str) -> str:
+    return version.split(".", 1)[0]
 
 
 def _classify_dependabot(
@@ -126,12 +134,16 @@ def _classify_dependabot(
     for u in updates:
         name = str(u.get("dependencyName", "?"))
         kind = str(u.get("updateType") or "")
-        prev = str(u.get("prevVersion") or "") or from_body.get(name, "")
+        prev = str(u.get("prevVersion") or "").removeprefix("v")
+        if not prev and name in from_body:
+            prev, new = from_body[name]
+            if kind.endswith("semver-minor") and _major(prev) != _major(new):
+                return Verdict("author", [f"{name}: minor, но {prev} → {new} меняет мажор"])
         if name in held:
             return Verdict("author", [f"{name}: зависимость только с решением автора"])
         if kind.endswith("semver-patch"):
             reasons.append(f"{name}: patch")
-        elif kind.endswith("semver-minor") and prev and not prev.startswith("0."):
+        elif kind.endswith("semver-minor") and prev and _major(prev) != "0":
             reasons.append(f"{name}: minor")
         elif kind.endswith("semver-minor"):
             why = f"minor у версии {prev} — по сути мажор" if prev else "minor, версия неизвестна"

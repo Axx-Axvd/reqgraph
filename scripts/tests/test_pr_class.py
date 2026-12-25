@@ -184,7 +184,8 @@ def test_main_reads_dependabot_updates_from_json(tmp_path: Path) -> None:
 
 
 # fetch-metadata leaves prevVersion and newVersion empty for a group update: the log of
-# pr-class on PR #180 (group python-minor), fields trimmed to the ones the classifier reads.
+# After PR #180 (group python-minor): the real fetch-metadata fields the classifier reads; the body
+# has the PR's two «Updates» lines plus a made-up quoted line that must not count.
 GROUP_180 = [
     {
         "dependencyName": "pydantic",
@@ -226,7 +227,7 @@ def test_a_group_minor_of_a_stable_version_takes_the_version_from_the_body() -> 
 
 def test_a_body_with_windows_line_ends_is_read_too() -> None:
     body = "Bumps pydantic.\r\n\r\nUpdates `pydantic` from 2.14.1 to 2.15.0\r\n<details>\r\n"
-    assert pr_class.body_versions(body) == {"pydantic": "2.14.1"}
+    assert pr_class.body_versions(body) == {"pydantic": ("2.14.1", "2.15.0")}
 
 
 def test_pr_180_stays_author_because_uvicorn_is_0x() -> None:
@@ -281,3 +282,24 @@ def test_main_passes_the_body_to_the_dependabot_classifier(tmp_path: Path) -> No
     args = ["--files", str(files), "--author", "dependabot[bot]", "--updates", str(updates)]
     assert pr_class.main(args) == 1
     assert pr_class.main([*args, "--body", str(body)]) == 0
+
+
+def test_a_body_that_changes_the_major_of_a_group_minor_goes_to_the_author() -> None:
+    updates = [
+        {
+            "dependencyName": "pydantic",
+            "updateType": "version-update:semver-minor",
+            "prevVersion": "",
+        }
+    ]
+    body = "Updates `pydantic` from 2.14.1 to 3.0.0\n"
+    verdict = pr_class.classify(MANIFESTS, "dependabot[bot]", RULES, updates, body)
+    assert verdict.pr_class == "author"
+
+
+@pytest.mark.parametrize("prev", ["v0.5.0", "0"])
+def test_a_v_prefix_or_a_bare_zero_still_counts_as_0x(prev: str) -> None:
+    updates = [
+        {"dependencyName": "x", "updateType": "version-update:semver-minor", "prevVersion": prev}
+    ]
+    assert pr_class.classify(MANIFESTS, "dependabot[bot]", RULES, updates).pr_class == "author"
