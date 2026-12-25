@@ -18,6 +18,7 @@ from reqgraph.graph.graph import ArtifactGraph
 from reqgraph.graph.nodes import InterviewTurn, ProcessNode
 from reqgraph.graph.store import FileStore
 
+from reqgraph_evals.labelpage import store_js
 from reqgraph_evals.metrics.agreement import cohen_kappa, weighted_kappa
 
 CRITERIA = ("steps", "actors", "order", "branches", "invented", "clear")
@@ -481,6 +482,7 @@ def page(
     criteria = json.dumps([[c, TITLES[c]] for c in CRITERIA], ensure_ascii=False)
     return (
         _PAGE.read_text(encoding="utf-8")
+        .replace("/*STORE*/", store_js())
         .replace("/*CRITERIA*/[]", criteria)
         .replace("<!--ITEMS-->", "\n".join(cards))
     )

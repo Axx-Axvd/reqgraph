@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/*TITLE*/</title>
+<meta name="claude:search" content="Страница ручной разметки: по одной карточке за раз, ответ кнопкой или клавишей, ответы сохраняются сами, в конце — файл CSV. Похожа на анкету или карточки для разметки данных.">
+<style>
+/* One card at a time: what to label on top, the answer buttons below; keys work as in the
+   terminal version (the letter of the answer, arrows — previous and next). Works offline. */
+:root { color-scheme: light dark; --bg: light-dark(#f4f5f7, #12171d); --paper: light-dark(#fff, #1a222b);
+  --ink: light-dark(#1b2430, #e4eaf0); --muted: light-dark(#5d6875, #9aa7b4);
+  --line: light-dark(#d8dde3, #2d3a46); --accent: light-dark(#1f5f8b, #7db3da);
+  --soft: light-dark(#e3edf5, #1e3346); --warn: light-dark(#9a5b12, #e0a95e);
+  --hit: light-dark(#fff3b0, #4a4214); }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif; overflow-x: clip; }
+header { position: sticky; top: 0; z-index: 2; background: var(--paper);
+  border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap;
+  gap: 8px 16px; align-items: center; }
+header h1 { font-size: 18px; margin: 0 auto 0 0; }
+.bar { height: 6px; background: var(--line); width: 100%; border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+  padding: 14px 18px; margin-bottom: 16px; }
+details summary { cursor: pointer; color: var(--accent); }
+h2 { font-size: 20px; margin: 0 0 10px; }
+.block { margin: 0 0 12px; white-space: pre-wrap; }
+.block b { display: block; color: var(--muted); font-size: 14px; font-weight: 600; }
+.lead { font-size: 18px; }
+ol.list { padding-left: 0; margin: 0; list-style: none; counter-reset: n; }
+ol.list li { counter-increment: n; display: flex; gap: 8px; align-items: flex-start;
+  padding: 6px 4px; border-bottom: 1px solid var(--line); }
+ol.list li::before { content: counter(n) "."; color: var(--muted); min-width: 2.2em; text-align: right; }
+ol.list li.hide { display: none; }
+ol.list li.on { background: var(--soft); }
+ol.list label { display: flex; gap: 8px; cursor: pointer; flex: 1; }
+ol.list input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+mark { background: var(--hit); color: inherit; }
+.answers { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.answers button { min-height: 44px; min-width: 120px; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line); }
+.answers button[aria-pressed=true] { background: var(--soft); border-color: var(--accent); font-weight: 600; }
+.answers kbd { color: var(--muted); font: 13px ui-monospace, monospace; margin-left: 6px; }
+button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--paper); cursor: pointer; min-height: 44px; }
+button.ghost { background: transparent; color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+textarea, input[type=text], input[type=search] { width: 100%; font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+textarea { min-height: 56px; }
+input[type=text]#rater { width: 12em; }
+.nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.nav .sp { margin-left: auto; }
+#status, .muted { color: var(--muted); font-size: 14px; }
+#status.warn, .warn { color: var(--warn); }
+#hint { min-height: 1.5em; }
+#copyBox { display: none; }
+.panel { position: sticky; bottom: 0; z-index: 1; margin-bottom: 0;
+  box-shadow: 0 -4px 12px light-dark(rgba(0,0,0,.08), rgba(0,0,0,.4)); }
+.panel textarea { min-height: 44px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <label>Ваше имя латиницей: <input type="text" id="rater" autocomplete="off"></label>
+  <button type="button" id="save">Скачать файл</button>
+  <button type="button" id="copy" class="ghost">Копировать</button>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+  <span id="count" class="muted"></span>
+  <span id="status" aria-live="polite"></span>
+</header>
+<main>
+<section>
+  <details id="about"><summary>Как размечать</summary><div id="intro"></div></details>
+</section>
+<section id="card" aria-live="polite"></section>
+<section class="panel">
+  <div class="answers" id="answers" role="group" aria-label="Ответ"></div>
+  <div id="hint" class="warn"></div>
+  <textarea id="comment" rows="1" placeholder="Комментарий (необязательно)" aria-label="Комментарий"></textarea>
+  <div class="nav" style="margin-top:10px">
+    <button type="button" class="ghost" id="prev">← Назад</button>
+    <button type="button" id="next">Дальше →</button>
+    <button type="button" class="ghost" id="todo">К первой неразмеченной</button>
+    <label class="sp">Карточка <input type="text" id="jump" inputmode="numeric" style="width:5em" aria-label="Номер карточки"></label>
+  </div>
+</section>
+<section id="copyBox"><p class="muted">Файл не скачался? Выделите текст ниже, скопируйте и пришлите.</p><textarea id="copyText" rows="8" readonly></textarea></section>
+</main>
+<script>/*STORE*/</script>
+<script>
+{
+const SPEC = /*SPEC*/null;
+const $ = id => document.getElementById(id);
+const items = SPEC.items;
+const store = makeStore(SPEC.key, { onRemote: () => { rater.value = store.data.rater || ""; show(); },
+  status: $("status") });
+const A = () => store.data.answers;
+const field = SPEC.answer.field;
+const needs = new Set(SPEC.answer.needsMatches || []);
+let at = 0;
+store.csv = csv;
+
+$("title").textContent = SPEC.title;
+document.title = SPEC.title;
+$("intro").innerHTML = SPEC.intro;  // written by our own code, not by data
+if (!Object.keys(A()).length) $("about").open = true;
+const rater = $("rater");
+rater.value = store.data.rater || "";
+rater.addEventListener("input", () => { store.data.rater = rater.value; store.save(); });
+
+for (const [value, label, key] of SPEC.answer.options) {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.v = value;
+  b.append(label);
+  const k = document.createElement("kbd"); k.textContent = key; b.append(k);
+  b.addEventListener("click", () => choose(value));
+  $("answers").append(b);
+}
+
+function done(code) {
+  const a = A()[code];
+  if (!a || !a[field]) return false;
+  return !SPEC.matches || !needs.has(a[field]) || (a.matches || []).length > 0;
+}
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function block(label, text, cls) {
+  const p = el("p", undefined, "block" + (cls ? " " + cls : ""));
+  if (label) p.append(el("b", label));
+  p.append(text);
+  return p;
+}
+function show() {
+  const item = items[at], a = A()[item.code] || {};
+  const card = $("card");
+  card.replaceChildren();
+  card.append(el("h2", `${at + 1} из ${items.length} · ${item.code}`));
+  for (const [label, text] of item.blocks) card.append(block(label, text, label ? "" : "lead"));
+  if (item.card && SPEC.cards && SPEC.cards[item.card]) {
+    const d = el("details");
+    d.append(el("summary", "Карточка заказчика: что в ней есть"));
+    for (const [label, text] of SPEC.cards[item.card]) d.append(block(label, text));
+    card.append(d);
+  }
+  if (item.list && item.list.length) {
+    card.append(el("h3", item.listTitle || ""));
+    let filter = null;
+    if (item.list.length > 12) {
+      filter = el("input"); filter.type = "search"; filter.id = "filter";
+      filter.placeholder = "Найти в списке (слово или число)";
+      filter.setAttribute("aria-label", "Найти в списке");
+      card.append(filter);
+    }
+    const ol = el("ol", undefined, "list");
+    const picked = new Set(a.matches || []);
+    item.list.forEach((text, i) => {
+      const li = el("li");
+      if (SPEC.matches) {
+        const lab = el("label"), box = el("input");
+        box.type = "checkbox"; box.checked = picked.has(i + 1);
+        box.setAttribute("aria-label", `совпадает требование ${i + 1}`);
+        box.addEventListener("change", () => toggle(i + 1, box.checked, li));
+        lab.append(box, el("span", text));
+        li.append(lab);
+        li.classList.toggle("on", box.checked);
+      } else li.append(el("span", text));
+      ol.append(li);
+    });
+    card.append(ol);
+    if (filter) filter.addEventListener("input", () => mark(ol, item.list, filter.value.trim().toLowerCase()));
+  }
+  for (const b of $("answers").children) b.setAttribute("aria-pressed", String(b.dataset.v === a[field]));
+  $("comment").value = a.comment || "";
+  $("prev").disabled = at === 0;
+  $("jump").value = String(at + 1);
+  hint();
+  progress();
+}
+function mark(ol, list, q) {
+  [...ol.children].forEach((li, i) => {
+    const span = li.querySelector("span"), text = list[i];
+    const hit = !q || text.toLowerCase().includes(q);
+    li.classList.toggle("hide", !hit);
+    span.replaceChildren();
+    if (!q || !hit) { span.textContent = text; return; }
+    let from = 0, low = text.toLowerCase();
+    for (let k = low.indexOf(q); k >= 0; k = low.indexOf(q, from)) {
+      span.append(text.slice(from, k), el("mark", text.slice(k, k + q.length)));
+      from = k + q.length;
+    }
+    span.append(text.slice(from));
+  });
+}
+function entry(code) { return (A()[code] ??= {}); }
+function choose(value) {
+  const a = entry(items[at].code);
+  a[field] = value;
+  if (SPEC.matches && !needs.has(value)) a.matches = [];
+  store.save();
+  const auto = !SPEC.matches || !needs.has(value) || (a.matches || []).length;
+  show();
+  if (auto && !SPEC.matches) setTimeout(() => go(1), 150);
+}
+function toggle(n, on, li) {
+  const a = entry(items[at].code), set = new Set(a.matches || []);
+  on ? set.add(n) : set.delete(n);
+  a.matches = [...set].sort((x, y) => x - y);
+  if (on && (!a[field] || !needs.has(a[field]))) a[field] = SPEC.answer.matchDefault;
+  li.classList.toggle("on", on);
+  store.save();
+  for (const b of $("answers").children) b.setAttribute("aria-pressed", String(b.dataset.v === a[field]));
+  hint(); progress();
+}
+function hint() {
+  const a = A()[items[at].code] || {};
+  let text = "";
+  if (SPEC.matches && a[field] && needs.has(a[field]) && !(a.matches || []).length)
+    text = "Отметьте галочкой требования, которые совпадают с эталоном.";
+  $("hint").textContent = text;
+}
+function progress() {
+  const n = items.filter(i => done(i.code)).length;
+  $("bar").style.width = (100 * n / items.length) + "%";
+  $("count").textContent = `Размечено ${n} из ${items.length}`;
+}
+function go(step) { at = Math.max(0, Math.min(items.length - 1, at + step)); show(); window.scrollTo(0, 0); }
+$("prev").addEventListener("click", () => go(-1));
+$("next").addEventListener("click", () => go(1));
+$("todo").addEventListener("click", () => {
+  const i = items.findIndex(x => !done(x.code));
+  if (i >= 0) { at = i; show(); window.scrollTo(0, 0); }
+});
+$("jump").addEventListener("change", () => {
+  const n = parseInt($("jump").value, 10);
+  if (n >= 1 && n <= items.length) { at = n - 1; show(); }
+});
+$("comment").addEventListener("input", () => {
+  entry(items[at].code).comment = $("comment").value; store.save();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && e.target.closest("textarea, input")) { e.target.blur(); return; }
+  if (e.target.closest("textarea, input[type=text], input[type=search]") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "ArrowRight") { go(1); e.preventDefault(); return; }
+  if (e.key === "ArrowLeft") { go(-1); e.preventDefault(); return; }
+  const opt = SPEC.answer.options.find(o => o[2] === e.key.toLowerCase());
+  if (opt) { choose(opt[0]); e.preventDefault(); }
+});
+
+function cell(v) { v = String(v ?? ""); return /[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; }
+function csv() {
+  const lines = [SPEC.columns.join(",")];
+  for (const item of items) {
+    const a = A()[item.code] || {};
+    lines.push(SPEC.columns.map(c => cell(
+      c === "code" ? item.code : c === field ? a[field] || "" :
+      c === "matches" ? (a.matches || []).join(";") : c === "comment" ? a.comment || "" :
+      (item.meta || {})[c] ?? "")).join(","));
+  }
+  return lines.join("\n") + "\n";
+}
+function name() { return rater.value.trim().replace(/[^A-Za-z0-9_-]/g, ""); }
+$("save").addEventListener("click", async () => {
+  if (!name()) { rater.focus(); $("status").textContent = "Впишите имя латиницей — оно будет в имени файла."; return; }
+  const ok = await store.download(`${SPEC.file}-${name()}.csv`);
+  if (!ok) openCopy();
+});
+function openCopy() { $("copyBox").style.display = "block"; $("copyText").value = csv(); }
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(csv()); $("status").textContent = "Скопировано: вставьте в сообщение или файл."; }
+  catch { openCopy(); }
+});
+show();
+store.connect();
+}
+</script>
+</body>
+</html>
