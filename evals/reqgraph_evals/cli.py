@@ -819,6 +819,38 @@ def judge_agree_cmd(
     typer.echo(text)
 
 
+@app.command("matrix-rescore")
+def matrix_rescore_cmd(
+    progress: Annotated[
+        Path,
+        typer.Argument(
+            help="файл запуска reports/results-*.progress.jsonl", exists=True, dir_okay=False
+        ),
+    ],
+    match: Annotated[
+        str, typer.Option(help="часть текста ошибки подсчёта, например имя модели эмбеддингов")
+    ],
+    profile: Annotated[str | None, typer.Option(help="профиль: судья и эмбеддинги")] = None,
+) -> None:
+    """Пересчитать метрики случаев, где интервью прошло, а подсчёт упал (решение автора 24.12):
+    судья и эмбеддинги — заново по сохранённому проекту, без нового интервью. Строка случая
+    дописывается в progress (rescored = true), results-*.csv, .md и пары пишутся заново из него."""
+    from reqgraph_evals.metrics import harness
+
+    if profile is None:
+        typer.echo("--profile: укажите профиль моделей (free, cheap, …) явно", err=True)
+        raise typer.Exit(2)
+    stem = progress.name.removesuffix(".progress.jsonl")
+    runs = REPORTS.parent / "runs" / "matrix" / stem
+    done = asyncio.run(harness.rescore(progress, runs, match=match, profile=profile))
+    saved = harness._read_progress(progress)
+    results = [r for r, _ in saved.values()]
+    pairs = [p for _, case_pairs in saved.values() for p in case_pairs]
+    _metrics_out(results, pairs, progress.parent, stem)
+    left = sum(match in r.error for r in results)
+    typer.echo(f"пересчитано: {len(done)}; с той же ошибкой осталось: {left}")
+
+
 @app.command("archive")
 def archive_cmd(
     name: Annotated[str, typer.Argument(help="имя запуска: results-… без .csv")],
