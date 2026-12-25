@@ -287,3 +287,48 @@ def test_a_provider_failure_runs_once_more_and_a_second_one_stays() -> None:
     assert harness._runs_again(replace(r, error=harness.LIMIT_SPENT + ": $1"))
     assert not harness._runs_again(r)
     assert harness.provider_failure("FallbackExceptionGroup: all models failed")
+
+
+def test_pydantic_ai_error_categories_are_provider_failures() -> None:
+    """24.12: Polza's embeddings answered 503 as ModelUnavailableError — the provider's failure."""
+    for name in ("ModelUnavailableError", "ModelRateLimitError", "ModelServerError"):
+        assert harness.provider_failure(f"{name}: status_code: 503, model_name: m")
+    assert not harness.provider_failure("ModelContextWindowExceededError: too long")
+
+
+async def test_a_case_whose_scoring_failed_is_scored_again_from_its_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Author 24.12: the interview ran, the embeddings failed — the kept project is scored again,
+    no new interview; the new line wins in the progress file and is marked as rescored."""
+    from pydantic_ai.embeddings import EmbeddingResult
+    from pydantic_ai.exceptions import ModelHTTPError
+
+    class Down(TestEmbeddingModel):
+        async def embed(self, *args: Any, **kwargs: Any) -> EmbeddingResult:
+            raise ModelHTTPError(400, "emb-down", "SERVICE_UNAVAILABLE")
+
+    monkeypatch.setenv("REQGRAPH_CACHE_DIR", str(tmp_path / "cache"))  # no cached vectors
+    progress, runs = tmp_path / "p.jsonl", tmp_path / "runs"
+    task = harness.run_task(
+        max_turns=2,
+        runs=runs,
+        models=agents() | {"analyst": TestModel(custom_output_args=ONE_SHOT)},
+        sim_model=simulator(["H-013"]),
+    )
+    case = harness.RunInputs("dev-01", "cooperative", "M1", 1)
+    (failed,), _ = await harness.evaluate(
+        [case], task, progress=progress, judge_model=judge_first(), embedder=Down()
+    )
+    assert "emb-down" in failed.error and failed.turns == 2 and failed.recall_k12 is None
+
+    done = await harness.rescore(
+        progress, runs, match="emb-down", judge_model=judge_first(), embedder=TestEmbeddingModel()
+    )
+    (result,) = done
+    assert result.error == "" and result.rescored and result.recall_k12 is not None
+    assert (result.turns, result.seed, result.models) == (failed.turns, failed.seed, failed.models)
+    assert result.cost_usd >= failed.cost_usd and result.attempt == failed.attempt
+    assert "judge/match=" in result.prompt_hashes
+    assert harness._read_progress(progress)[failed.run][0].rescored  # the later line wins
+    assert await harness.rescore(progress, runs, match="emb-down") == []  # nothing left

@@ -1,0 +1,326 @@
+[
+ {
+  "case": "dev-01 Q1",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-022",
+   "H-023",
+   "H-024"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000295343375,
+  "input_tokens": 2181,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q1",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-022",
+   "H-023",
+   "H-024"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000295343375,
+  "input_tokens": 2181,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q3",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-015",
+   "H-016",
+   "H-017"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000304253375,
+  "input_tokens": 2253,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q3",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-015",
+   "H-016",
+   "H-017"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000310749875,
+  "input_tokens": 2253,
+  "output_tokens": 59
+ },
+ {
+  "case": "dev-01 Q6",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-018",
+   "H-019",
+   "H-020"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000297323375,
+  "input_tokens": 2197,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q6",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-018",
+   "H-019",
+   "H-020"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000297323375,
+  "input_tokens": 2197,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q7",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-007",
+   "H-010",
+   "H-026"
+  ],
+  "found": 2,
+  "expected": 3,
+  "wrong": 1,
+  "repeat": 0,
+  "cost_usd": 0.000301654625,
+  "input_tokens": 2232,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q7",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-007",
+   "H-010",
+   "H-026"
+  ],
+  "found": 2,
+  "expected": 3,
+  "wrong": 1,
+  "repeat": 0,
+  "cost_usd": 0.000301654625,
+  "input_tokens": 2232,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-01 Q8",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [],
+  "found": 0,
+  "expected": 0,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.00029695237500000003,
+  "input_tokens": 2229,
+  "output_tokens": 39
+ },
+ {
+  "case": "dev-01 Q8",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [],
+  "found": 0,
+  "expected": 0,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.00029695237500000003,
+  "input_tokens": 2229,
+  "output_tokens": 39
+ },
+ {
+  "case": "dev-02 Q5",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-001",
+   "H-002",
+   "H-003"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000359322125,
+  "input_tokens": 2698,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q5",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-001",
+   "H-002",
+   "H-003"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000359322125,
+  "input_tokens": 2698,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q7",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-011",
+   "H-012",
+   "H-013"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.00035969337500000003,
+  "input_tokens": 2701,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q7",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-011",
+   "H-012",
+   "H-013"
+  ],
+  "found": 3,
+  "expected": 3,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.00035969337500000003,
+  "input_tokens": 2701,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q8",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-030",
+   "H-031",
+   "H-043"
+  ],
+  "found": 2,
+  "expected": 3,
+  "wrong": 1,
+  "repeat": 0,
+  "cost_usd": 0.000359445875,
+  "input_tokens": 2699,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q8",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-030",
+   "H-031",
+   "H-043"
+  ],
+  "found": 2,
+  "expected": 3,
+  "wrong": 1,
+  "repeat": 0,
+  "cost_usd": 0.000359445875,
+  "input_tokens": 2699,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q9",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-040"
+  ],
+  "found": 1,
+  "expected": 2,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000354836625,
+  "input_tokens": 2723,
+  "output_tokens": 33
+ },
+ {
+  "case": "dev-02 Q9",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-040"
+  ],
+  "found": 1,
+  "expected": 2,
+  "wrong": 0,
+  "repeat": 0,
+  "cost_usd": 0.000354836625,
+  "input_tokens": 2723,
+  "output_tokens": 33
+ },
+ {
+  "case": "dev-02 Q11",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 0,
+  "ids": [
+   "H-012"
+  ],
+  "found": 0,
+  "expected": 0,
+  "wrong": 1,
+  "repeat": 0,
+  "cost_usd": 0.000360683375,
+  "input_tokens": 2709,
+  "output_tokens": 47
+ },
+ {
+  "case": "dev-02 Q11",
+  "model": "polza/qwen/qwen3.8-27b",
+  "rep": 1,
+  "ids": [
+   "H-012"
+  ],
+  "found": 0,
+  "expected": 0,
+  "wrong": 1,
+  "repeat": 0,
+  "cost_usd": 0.000360683375,
+  "input_tokens": 2709,
+  "output_tokens": 47
+ }
+]
