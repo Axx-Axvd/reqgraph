@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic_ai.embeddings import EmbeddingModel
 from pydantic_ai.models import Model
@@ -155,6 +155,9 @@ class Result:
     cost_usd: float = 0.0
     minutes: float = 0.0
     error: str = ""
+    # scored again from the kept project after the scoring itself failed (author 24.12): the same
+    # interview, the judge and the embeddings asked anew
+    rescored: bool = False
 
 
 RESULT_FIELDS = [f.name for f in fields(Result)]
@@ -399,6 +402,14 @@ async def _evaluate_one(
 PROVIDER_ERRORS = (
     "ModelHTTPError",
     "ModelAPIError",
+    # pydantic-ai's categories of a provider's error (Polza.ai embeddings 503 on 24.12)
+    "ModelRateLimitError",
+    "ModelQuotaExceededError",
+    "ModelUnavailableError",
+    "ModelOverloadedError",
+    "ModelServerError",
+    "ModelConnectionError",
+    "ModelRequestTimeout",
     "FallbackExceptionGroup",
     "APIConnectionError",
     "APITimeoutError",
@@ -421,6 +432,53 @@ def _runs_again(saved: Result) -> bool:
     if saved.error.startswith(LIMIT_SPENT):
         return True
     return provider_failure(saved.error) and saved.attempt < 2
+
+
+async def rescore(
+    progress: Path,
+    runs: Path,
+    *,
+    match: str,
+    profile: str = "free",
+    judge_model: Model | None = None,
+    embedder: EmbeddingModel | None = None,
+    root: Path = SCENARIOS,
+) -> list[Result]:
+    """Score again the saved cases whose scoring failed with an error containing ``match`` (the
+    embedding model's name, 24.12): the interview ran to its end and its project is kept in
+    ``runs/<method>/<case>``, so only the metrics are asked again — no new interview. The new
+    result is appended to ``progress`` (the last line of a case wins) and returned."""
+    done: list[Result] = []
+    for before, _ in _read_progress(progress).values():
+        if match not in before.error or not before.turns:
+            continue
+        level = None if before.it_level == "persona" else int(before.it_level or 3)
+        inputs = RunInputs(
+            before.scenario,
+            cast("Character", before.character),
+            cast("Method", before.method),
+            before.repeat,
+            level,
+        )
+        project = runs / before.method / inputs.case
+        if not project.is_dir():
+            continue
+        names = {f.name for f in fields(interview.Row)}
+        row = interview.Row(
+            **{k: v for k, v in asdict(before).items() if k in names and k != "error"}
+        )
+        row.latency_ms = round(before.minutes * 60000)
+        row.prompt_hashes = "; ".join(
+            h for h in before.prompt_hashes.split("; ") if not h.startswith("judge/")
+        )
+        task = saved_task({inputs.case: row}, runs / before.method)
+        result, pairs = await _evaluate_one(
+            inputs, task, profile=profile, judge_model=judge_model, embedder=embedder, root=root
+        )
+        result.attempt, result.rescored = before.attempt, True
+        _write_progress(progress, result, pairs)
+        done.append(result)
+    return done
 
 
 def _read_progress(path: Path | None) -> dict[str, tuple[Result, list[dict[str, Any]]]]:
