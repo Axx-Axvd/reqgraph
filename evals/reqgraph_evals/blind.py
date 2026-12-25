@@ -173,39 +173,54 @@ def build(
 ) -> list[Item]:
     """package.md and ratings-template.csv in `out`; the key in `key`, apart from them."""
     picked = sample(runs, methods, per_method, per_run, seed)
-    random.Random(seed + 1).shuffle(picked)
-    items = [Item(f"P{i:02d}", m, c, p) for i, (m, c, p) in enumerate(picked, 1)]
+    # A conversation is shown once with its processes (the author's decision of 25.12): the groups
+    # go in a random order, and the codes run through them, so a code says nothing of the method.
+    groups: dict[tuple[str, str], list[str]] = {}
+    for m, c, pid in picked:
+        groups.setdefault((m, c), []).append(pid)
+    order = sorted(groups)
+    rnd = random.Random(seed + 1)
+    rnd.shuffle(order)
+    items: list[Item] = []
+    talks: list[tuple[str, list[Item]]] = []
+    for number, (m, c) in enumerate(order, 1):
+        ids = groups[(m, c)]
+        rnd.shuffle(ids)
+        start = len(items) + 1
+        mine = [Item(f"P{start + i:02d}", m, c, pid) for i, pid in enumerate(ids)]
+        items += mine
+        talks.append((f"R{number:02d}", mine))
     out.mkdir(parents=True, exist_ok=True)
     lines = [
         "# Верен ли процесс разговору — пакет для оценки (T-613)",
         "",
-        "Правила и чек-лист — evals/validity/models-protocol.md. По каждому процессу прочитайте "
-        "разговор, затем процесс, и поставьте в ratings-<ваше имя>.csv по каждому пункту "
+        "Правила и чек-лист — evals/validity/models-protocol.md. Прочитайте разговор, затем "
+        "каждый процесс после него, и поставьте в ratings-<ваше имя>.csv по каждому пункту "
         "2 (да), 1 (частично), 0 (нет) или н/п (неприменимо).",
         "",
         "| Пункт | Что проверяем |",
         "|---|---|",
         *[f"| {c} | {TITLES[c]} |" for c in CRITERIA],
     ]
-    sections: list[tuple[str, str, list[str], list[str]]] = []
-    for item in items:
-        graph = FileStore(runs / item.method / item.run).load().graph
-        node = graph.nodes[item.process]
-        assert isinstance(node, ProcessNode) and node.dsl
-        dsl = parse_process(node.dsl)
-        sections.append((item.code, dsl.name, conversation(graph), process_text(dsl)))
+    sections: list[tuple[str, list[str], list[tuple[str, str, list[str]]]]] = []
+    for talk_code, mine in talks:
+        graph = FileStore(runs / mine[0].method / mine[0].run).load().graph
+        said = conversation(graph)
+        processes: list[tuple[str, str, list[str]]] = []
         lines += [
             "",
-            f"## {item.code} · {dsl.name}",
+            f"## Разговор {talk_code}",
             "",
-            "### Разговор",
-            "",
-            *conversation(graph),
-            "",
-            "### Процесс",
-            "",
-            *process_text(dsl),
+            *[part for line in said for part in (line, "")],
         ]
+        for item in mine:
+            node = graph.nodes[item.process]
+            assert isinstance(node, ProcessNode) and node.dsl
+            dsl = parse_process(node.dsl)
+            processes.append((item.code, dsl.name, process_text(dsl)))
+            lines += ["", f"### {item.code} · {dsl.name} (разговор {talk_code})", ""]
+            lines += process_text(dsl)
+        sections.append((talk_code, said, processes))
     (out / "package.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (out / "package.html").write_text(page(sections), encoding="utf-8")
     with (out / "ratings-template.csv").open("w", encoding="utf-8", newline="") as fh:
@@ -428,9 +443,12 @@ def compare(
 _PAGE = Path(__file__).with_name("blind_page.html")
 
 
-def page(sections: Sequence[tuple[str, str, Sequence[str], Sequence[str]]]) -> str:
-    """package.html: the same package as a page a rater fills in a browser with no network — marks
-    are kept in the browser and saved as ratings-<name>.csv in the template's columns."""
+def page(
+    sections: Sequence[tuple[str, Sequence[str], Sequence[tuple[str, str, Sequence[str]]]]],
+) -> str:
+    """package.html: the same package as a page a rater fills in a browser with no network — a
+    conversation once, its processes beside it; marks are kept in the browser and saved as
+    ratings-<name>.csv in the template's columns."""
 
     def line(text: str) -> str:
         escaped = html.escape(text)
@@ -448,14 +466,17 @@ def page(sections: Sequence[tuple[str, str, Sequence[str], Sequence[str]]]) -> s
         return "".join(head) + (f"<ol>{''.join(steps)}</ol>" if steps else "")
 
     cards = []
-    for code, name, talk, steps in sections:
+    for talk_code, talk, processes in sections:
+        procs = "".join(
+            f'<article class="item" data-code="{html.escape(code)}">'
+            f"<h3>{html.escape(code)} · {html.escape(name)}</h3>"
+            f'<div class="proc">{process(steps)}</div><div class="marks"></div></article>'
+            for code, name, steps in processes
+        )
         cards.append(
-            f'<section class="item" data-code="{html.escape(code)}">'
-            f"<h2>{html.escape(code)} · {html.escape(name)}</h2>"
-            f'<div class="cols"><div class="talk"><h3>Разговор</h3>'
-            f"{''.join(line(t) for t in talk)}</div>"
-            f'<div class="proc"><h3>Процесс</h3>{process(steps)}</div></div>'
-            '<div class="marks"></div></section>'
+            f'<section class="conv"><h2>Разговор {html.escape(talk_code)}</h2>'
+            f'<div class="cols"><div class="talk">{"".join(line(t) for t in talk)}</div>'
+            f'<div class="procs">{procs}</div></div></section>'
         )
     criteria = json.dumps([[c, TITLES[c]] for c in CRITERIA], ensure_ascii=False)
     return (
