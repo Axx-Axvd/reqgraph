@@ -36,6 +36,9 @@ RULES = Path(__file__).resolve().parent.parent / ".github" / "pr-class.yml"
 DEPENDABOT = "dependabot[bot]"
 APPROVAL = re.compile(r"^Approved-by-author:\s*https://\S+", re.MULTILINE)
 GREEN_MAIN = {"success", ""}  # "" — no finished run yet
+# A Dependabot group PR: fetch-metadata leaves prevVersion empty, the body has one such line per
+# package. Only at the start of a line, so quoted release notes («> Updates …») do not count.
+BODY_UPDATE = re.compile(r"^Updates `([^`]+)` from (\S+) to (\S+?)\.?[ \t\r]*$", re.MULTILINE)
 
 
 def glob_to_regex(pattern: str) -> re.Pattern[str]:
@@ -74,9 +77,10 @@ def classify(
     author: str,
     rules: dict[str, Any],
     updates: list[dict[str, Any]] | None = None,
+    body: str = "",
 ) -> Verdict:
     if author == DEPENDABOT:
-        return _classify_dependabot(files, rules, updates or [])
+        return _classify_dependabot(files, rules, updates or [], body)
     author_files = [f for f in files if matches(f, rules["author"])]
     unknown = [
         f
@@ -93,12 +97,23 @@ def classify(
     return Verdict("auto-docs", ["только документы"])
 
 
+def body_versions(body: str) -> dict[str, str]:
+    """Previous version of each package from the lines ``Updates `<name>` from <prev> to <new>``
+    of a Dependabot PR body. A package named with two different previous versions is left out:
+    the classifier then knows nothing about it and sends the PR to the author."""
+    seen: dict[str, set[str]] = {}
+    for name, prev, _new in BODY_UPDATE.findall(body):
+        seen.setdefault(name, set()).add(prev)
+    return {name: prevs.pop() for name, prevs in seen.items() if len(prevs) == 1}
+
+
 def _classify_dependabot(
-    files: list[str], rules: dict[str, Any], updates: list[dict[str, Any]]
+    files: list[str], rules: dict[str, Any], updates: list[dict[str, Any]], body: str = ""
 ) -> Verdict:
     """Every update must be a patch or a minor (not of a 0.x version), and every changed file a
     manifest or a lock file: a bump of a GitHub Action edits .github/workflows and goes to the
-    author, and so does anything pushed into a Dependabot branch by hand."""
+    author, and so does anything pushed into a Dependabot branch by hand. For a group update
+    fetch-metadata gives no prevVersion; it is then taken from the PR body (``body_versions``)."""
     conf = rules.get("dependabot", {})
     other = [f for f in files if not matches(f, conf.get("files", []))]
     if other:
@@ -106,11 +121,12 @@ def _classify_dependabot(
     if not updates:
         return Verdict("author", ["Dependabot: нет данных об обновлениях"])
     held = set(conf.get("author_dependencies", []))
+    from_body = body_versions(body)
     reasons: list[str] = []
     for u in updates:
         name = str(u.get("dependencyName", "?"))
         kind = str(u.get("updateType") or "")
-        prev = str(u.get("prevVersion") or "")
+        prev = str(u.get("prevVersion") or "") or from_body.get(name, "")
         if name in held:
             return Verdict("author", [f"{name}: зависимость только с решением автора"])
         if kind.endswith("semver-patch"):
@@ -172,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
     updates: list[dict[str, Any]] = []
     if a.updates and a.updates.exists() and a.updates.read_text(encoding="utf-8").strip():
         updates = json.loads(a.updates.read_text(encoding="utf-8"))
-    verdict = classify(files, a.author, rules, updates)
+    verdict = classify(files, a.author, rules, updates, body)
     verdict = gate(verdict, body, _csv(a.labels), a.main_ci, a.paused)
     text = report(verdict)
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
