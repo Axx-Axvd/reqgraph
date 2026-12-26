@@ -539,11 +539,23 @@ def agreement_cmd(
 @app.command("budget")
 def budget_cmd(
     name: Annotated[str, typer.Argument(help="имя отчёта results-… без .csv в evals/reports")],
+    exact: Annotated[
+        bool,
+        typer.Option(
+            "--exact",
+            help="точные recall_k* из results.csv (прогоны после T-612): разброс, парные "
+            "разности при k=12 и 30, график SVG",
+        ),
+    ] = False,
 ) -> None:
     """recall после k вопросов (T-612) по уже прогнанной матрице, без новых интервью: оценка по
-    сохранённым диалогам и парам судьи; пишет budget-<имя>.csv и .md рядом с отчётом."""
+    сохранённым диалогам и парам судьи; пишет budget-<имя>.csv и .md рядом с отчётом. С --exact —
+    по колонкам recall_k* самого results.csv, плюс budget-<имя>.svg."""
     from reqgraph_evals.metrics import budget
 
+    if exact:
+        _budget_exact(name)
+        return
     try:
         rows = budget.estimate(name, reports=REPORTS)
     except FileNotFoundError as exc:
@@ -552,6 +564,43 @@ def budget_cmd(
     stem = name.removeprefix("results-")
     budget.write(rows, REPORTS / f"budget-{stem}.csv")
     text = budget.markdown(rows)
+    (REPORTS / f"budget-{stem}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+def _budget_exact(name: str) -> None:
+    import csv
+
+    from reqgraph_evals.metrics import budget
+
+    try:
+        rows = budget.exact(name, reports=REPORTS)
+    except FileNotFoundError as exc:
+        typer.echo(f"нет файла: {exc.filename}", err=True)
+        raise typer.Exit(2) from None
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    shared: dict[str, dict[str, object]] = {}
+    pairs = REPORTS / "labels" / f"pairs-{name}.csv"
+    if pairs.exists():
+        in_brief: dict[str, set[str]] = {}
+        for scenario in {r["scenario"] for r in rows}:
+            if scenario.startswith("test"):
+                continue  # a test reference stays sealed: no shared-node table for it
+            hidden = scenario_files.load_scenario(scenario).hidden.requirements
+            ids = {h.id for h in hidden if h.in_brief}
+            in_brief.update({r["run"]: ids for r in rows if r["scenario"] == scenario})
+        with pairs.open(encoding="utf-8") as fh:
+            found = list(csv.DictReader(fh))
+        matched = {r["run"]: r["matched"] for r in rows if r["run"] in in_brief}
+        shared = budget.shared_matches(found, in_brief=in_brief, matched=matched)
+    stem = name.removeprefix("results-")
+    budget.exact_csv(rows, REPORTS / f"budget-{stem}.csv", shared=shared)
+    (REPORTS / f"budget-{stem}.svg").write_text(budget.exact_chart(rows), encoding="utf-8")
+    text = budget.exact_markdown(
+        name, rows, shared=shared, failed=budget.failed(name, reports=REPORTS)
+    )
     (REPORTS / f"budget-{stem}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 

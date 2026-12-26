@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: `reqgraph-evals budget <results> --exact` — recall after k questions from a saved run: report, numbers and an SVG chart (T-612)
 - evals: `reqgraph-evals stats` — method comparison by scenario and power from dev runs (T-614); results.csv records every model of a role, the fallback model, model seeds and failed calls.
 - The site look «Сигнал» (T-508, ADR-018): design tokens with a dark («сумерки») and a light theme and a
   switch that remembers the choice; Tailwind CSS 4 and shadcn-style components (button, field, card, label,
