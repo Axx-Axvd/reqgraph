@@ -108,6 +108,9 @@ def test_server_error_of_kroki_counts_as_offline(monkeypatch: pytest.MonkeyPatch
 
     class Unavailable(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
+            # read the body first: a socket closed with unread data is reset on Windows
+            # (WinError 10053) before the client sees the 503
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
             self.send_response(503)
             self.end_headers()
 
