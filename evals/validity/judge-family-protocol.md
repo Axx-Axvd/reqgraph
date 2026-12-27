@@ -107,3 +107,16 @@ free). Из остальных взяты модели, которые есть 
 По прайсу Polza: 3 кандидата и Qwen × (200 + 40 + 5 проверочных вызовов) — около 17 ₽. По счёту Qwen
 выходил примерно вдвое дороже прайса, поэтому оценка по счёту — около 35 ₽. Потолок — 100 ₽ (согласие
 автора на сумму до запуска). Если по ходу замера сумма по счёту дошла до потолка, замер останавливается.
+
+## Команды
+
+Ключи T-608 — в `.gitignore` (`judge/.key.csv`, `judge-full/.key.csv`), копии — в общей папке проекта
+`s6/t608-keys/`; пары с 10 кандидатами — `s6/candidates/`. Проверка загрузчика без вызовов: старые вердикты
+Qwen из ключа против меток автора дают ровно результат T-608 (κ 0,761, 0,667–0,850, B3 0,583, 0,82 / 0,96).
+
+```
+uv run python -m reqgraph_evals.judgefamily run --model polza/<id> --set t608 --limit 5 --out <файл>   # проверка вызова
+uv run python -m reqgraph_evals.judgefamily run --model polza/<id> --set t608 [--reasoning off] --max-rub 30 --out evals/reports/judgefamily-<дата>-<модель>-t608.json
+uv run python -m reqgraph_evals.judgefamily run --model polza/<id> --set full --pairs <пары k10> --out evals/reports/judgefamily-<дата>-<модель>-full.json
+uv run python -m reqgraph_evals.judgefamily decide evals/reports/judgefamily-<дата>-*.json --out evals/reports/judgefamily-<дата>-decision.json
+```
