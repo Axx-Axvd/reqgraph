@@ -47,6 +47,7 @@ class Row:
     method: str = ""  # T-405: M2, M1, B1, B2, B3, A1-A3; empty for runs before it
     it_level: str = "3"  # T-316: the client's IT level, 0-3 or «persona»; 3 for runs before it
     models: str = ""  # role=provider/model of every role that answered, the simulator included
+    upstreams: str = ""  # role=upstream×calls behind Polza.ai or OpenRouter (Qwen's price varies)
     temperature: float = 0.0  # agents
     sim_temperature: float = 0.0
     seed: int | None = None  # the simulator's seed (42 + repeat): its random choices per repeat
@@ -223,6 +224,20 @@ def models_of(calls: Sequence[Mapping[str, Any]]) -> str:
     return "; ".join(f"{role}={'+'.join(names)}" for role, names in sorted(by_role.items()))
 
 
+def upstreams_of(calls: Sequence[Mapping[str, Any]]) -> str:
+    """role=upstream×calls for the calls whose provider named the upstream that served them
+    (Polza.ai routes Qwen to an upstream of its choice, 4-8x apart in price, 24.12)."""
+    by_role: dict[str, dict[str, int]] = {}
+    for c in calls:
+        for upstream in filter(None, str(c.get("upstream") or "").split(",")):
+            counts = by_role.setdefault(c["role"], {})
+            counts[upstream] = counts.get(upstream, 0) + 1
+    return "; ".join(
+        f"{role}={','.join(f'{u}×{n}' for u, n in counts.items())}"
+        for role, counts in sorted(by_role.items())
+    )
+
+
 def _fill(
     row: Row,
     events: Sequence[dict[str, Any]],
@@ -233,6 +248,7 @@ def _fill(
     calls = [e for e in events if e["type"] == "llm_call"] + list(sim_calls)
     row.llm_calls = len(calls)
     row.models = models_of(calls)
+    row.upstreams = upstreams_of(calls)
     row.fallback_calls = sum(bool(c.get("fallback")) for c in calls)
     row.failed_calls = sum(c.get("outcome") == "failed" for c in calls)
     row.llm_failed = sum(e["type"] == "llm_failed" for e in events)

@@ -114,6 +114,7 @@ class Result:
     package_version: str = ""
     judge_model: str = ""
     embedding_model: str = ""
+    upstreams: str = ""  # role=upstream×calls behind Polza.ai or OpenRouter, the judge included
     turns: int = 0
     end: str = ""
     recall: float = 0.0  # hidden requirements outside the brief, told by the client
@@ -523,6 +524,9 @@ def _result(
         package_version=row.package_version or version("reqgraph"),
         judge_model=interview.models_of([asdict(s) for s in judge]).removeprefix("judge="),
         embedding_model=collected.embedding_model,
+        upstreams="; ".join(
+            filter(None, [row.upstreams, interview.upstreams_of([asdict(s) for s in judge])])
+        ),
         turns=row.turns,
         end=row.end,
         it_level=row.it_level,

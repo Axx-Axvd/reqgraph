@@ -408,6 +408,21 @@ async def test_the_billed_sum_is_the_cost_and_the_list_price_stays(
     assert stats.list_cost_usd == pytest.approx(listed)
 
 
+async def test_the_upstream_that_served_the_call_is_in_the_stats(
+    fake_models: dict[str, Model],
+) -> None:
+    """Polza picks Qwen's upstream by itself, at 4-8x the list price (24.12): kept per call."""
+    fake_models["polza/qwen/qwen3.8-27b"] = billed_model("qwen/qwen3.8-27b", 4.0)
+    _, stats = await structured("stakeholder", "x", Requirement, profile="polza")
+    assert stats.upstream == "novita"
+
+
+async def test_no_upstream_reported_leaves_it_empty(fake_models: dict[str, Model]) -> None:
+    fake_models["polza/qwen/qwen3.8-27b"] = billed_model("qwen/qwen3.8-27b", None)
+    _, stats = await structured("stakeholder", "x", Requirement, profile="polza")
+    assert stats.upstream == ""
+
+
 async def test_without_a_billed_sum_the_price_list_counts(fake_models: dict[str, Model]) -> None:
     fake_models["polza/qwen/qwen3.8-27b"] = billed_model("qwen/qwen3.8-27b", None)
     _, stats = await structured("stakeholder", "x", Requirement, profile="polza")
