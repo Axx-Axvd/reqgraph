@@ -44,8 +44,8 @@ uv run reqgraph-evals pure check evals/reports/labels/pure-groups-2026-11-18.csv
 ```bash
 uv run reqgraph-evals page judge evals/validity/judge        # T-608: page.html в пакете; файл labels-<имя>.csv для judge-check agree
 uv run reqgraph-evals page judge evals/validity/judge-full   # T-608, полный список: уровень и номера совпавших требований галочками
-uv run reqgraph-evals page extra                              # T-609: слепой лист simvalid sheet; файл extra-<имя>.csv для simvalid extra
-uv run reqgraph-evals page groups-apply groups-<имя>.csv      # T-308: ответы страницы групп в hidden.yaml, печатает только числа
+uv run reqgraph-evals page extra                              # T-609 (отменена 27.12): слепой лист simvalid sheet; файл extra-<имя>.csv для simvalid extra
+uv run reqgraph-evals page groups-apply groups-<имя>.csv      # T-308: ответы страницы групп в hidden.yaml, печатает только числа (группы в test не размечаются, решение автора 27.12)
 ```
 
 Страницу групп для закрытых test-сценариев собирает только задача GitHub Actions `labelling-pages` (запуск вручную): страница приходит артефактом запуска, в лог ничего не печатается, тексты видит один автор. Страница T-613 (`validity/models/package.html`) сохраняет оценки так же.
@@ -80,7 +80,7 @@ uv run reqgraph-evals metrics reports/interview-<дата>-human-dev-01-r1.csv -
 
 **Страница** `evals/human/page.html` публикуется как артефакт claude.ai (данные `db`, отправка в сессию через комментарии). Ключи моделей есть только в облачной сессии Claude, поэтому интервью идёт там: страница сохраняет ответ в данных артефакта и будит сессию, сессия применяет ход командой `human page --turn-file` и кладёт следующий вопрос обратно. Тексты передаются файлами, без пересказа. Если страница не может разбудить сессию, она просит написать в чат «ответил».
 
-**Похож ли симулятор на человека (T-609).** Протокол — `validity/simulator-protocol.md`, инструкция участнику — `validity/simulator/participant.md`, журнал сессий — `validity/simulator/sessions.csv` (шаблон рядом; пути — от папки журнала).
+**Похож ли симулятор на человека (T-609; отменена 27.12 решением автора, инструмент остаётся).** Протокол — `validity/simulator-protocol.md`, инструкция участнику — `validity/simulator/participant.md`, журнал сессий — `validity/simulator/sessions.csv` (шаблон рядом; пути — от папки журнала).
 
 ```bash
 uv run reqgraph-evals interview --scenarios dev-02 --max-turns <N> --repeat-from <K> --tag t609-S01   # симулятор всеми характерами на ту же длину
