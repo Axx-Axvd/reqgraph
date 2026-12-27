@@ -352,7 +352,10 @@ def _it_levels(text: str) -> list[int | None]:
 
 @app.command("matrix")
 def matrix_cmd(
-    scenarios: Annotated[str, typer.Option(help="сценарии через запятую")] = ",".join(analyst.DEV),
+    scenarios: Annotated[
+        str | None,
+        typer.Option(help="сценарии через запятую (по умолчанию dev; с --final — только явно)"),
+    ] = None,
     characters: Annotated[str, typer.Option(help="характеры через запятую")] = ",".join(
         interview.CHARACTERS
     ),
@@ -396,18 +399,49 @@ def matrix_cmd(
             dir_okay=False,
         ),
     ] = None,
+    final: Annotated[
+        bool,
+        typer.Option(
+            "--final",
+            help="финальная матрица S6 на test (T-602): только если test-сценарии перечислены "
+            "явно, печать цела и план анализа утверждён и закоммичен",
+        ),
+    ] = False,
+    root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
+    plan: Annotated[Path | None, typer.Option(hidden=True)] = None,
 ) -> None:
     """Прогнать интервью с симулятором и сразу посчитать метрики (pydantic-evals): results-*.csv.
     Новые прогоны не начинаются, когда потрачен --max-usd: каждый пропущенный — строка с причиной.
-    Test-сценарии не запускаются до финальной матрицы (S6)."""
+    Test-сценарии — только с --final (финальная матрица S6, решение автора 27.12): отчёты в
+    reports/final/, проекты в runs/final/, в .md — sha256 печати и плана анализа."""
+    from reqgraph_evals import final as final_locks
     from reqgraph_evals.metrics import harness
 
     if profile is None:
         typer.echo("--profile: укажите профиль моделей (free, cheap, …) явно", err=True)
         raise typer.Exit(2)
-    if any(s.strip().startswith("test") for s in scenarios.split(",")):
-        typer.echo("--scenarios: test-сценарии — только в финальной матрице (S6)", err=True)
-        raise typer.Exit(2)
+    names = [s.strip() for s in (scenarios or "").split(",") if s.strip()]
+    stamp = None
+    if final:
+        plan_path = plan or final_locks.PLAN
+        found = final_locks.problems(names, root=root, plan=plan_path)
+        if found:
+            typer.echo("--final: финальная матрица не запускается:", err=True)
+            for problem in found:
+                typer.echo(f"  {problem}", err=True)
+            raise typer.Exit(2)
+        stamp = final_locks.stamp(root=root, plan=plan_path)
+        typer.echo(stamp.line())
+        if out == REPORTS:
+            out = REPORTS / "final"
+    else:
+        names = names or list(analyst.DEV)
+        if any(s.startswith("test") for s in names):
+            typer.echo(
+                "--scenarios: test-сценарии — только в финальной матрице (S6): флаг --final",
+                err=True,
+            )
+            raise typer.Exit(2)
     if max_usd > MAX_USD and not allow_over_5:
         typer.echo(
             f"--max-usd {max_usd}: больше ${MAX_USD:g} за запуск — только с --allow-over-5 "
@@ -422,9 +456,8 @@ def matrix_cmd(
 
     levels = _it_levels(it_level)
     cases = [
-        harness.RunInputs(s.strip(), c.strip(), m.strip(), r, lvl)  # type: ignore[arg-type]
-        for s in scenarios.split(",")
-        if s.strip()
+        harness.RunInputs(s, c.strip(), m.strip(), r, lvl)  # type: ignore[arg-type]
+        for s in names
         for c in characters.split(",")
         if c.strip()
         for lvl in levels
@@ -432,18 +465,39 @@ def matrix_cmd(
         if m.strip()
         for r in range(1, repeat + 1)
     ]
-    stem = f"results-{date.today().isoformat()}-{profile}{'-' + tag if tag else ''}"
+    suffix = "-final" if final else ""
+    stem = f"results-{date.today().isoformat()}-{profile}{suffix}{'-' + tag if tag else ''}"
     if resume is not None:
         stem = resume.name.removesuffix(".progress.jsonl")
     progress = (resume.parent if resume is not None else out) / f"{stem}.progress.jsonl"
-    runs = REPORTS.parent / "runs" / "matrix" / stem  # B1 reads the M1 runs of the same launch
+    # B1 reads the M1 runs of the same launch; the final matrix keeps its projects apart
+    runs = REPORTS.parent / "runs" / ("final" if final else "matrix") / stem
     task = harness.run_task(
-        profile=profile, max_turns=max_turns, runs=runs, dialogs=out / "dialogs" / stem
+        profile=profile,
+        max_turns=max_turns,
+        runs=runs,
+        dialogs=out / "dialogs" / stem,
+        root=root,
+        final=final,
     )
     results, pairs = asyncio.run(
-        harness.evaluate(cases, task, profile=profile, max_usd=max_usd, progress=progress)
+        harness.evaluate(
+            cases,
+            task,
+            profile=profile,
+            max_usd=max_usd,
+            progress=progress,
+            root=root,
+            final=final,
+        )
     )
     _metrics_out(results, pairs, out, stem)
+    if stamp is not None:
+        report = out / f"{stem}.md"
+        report.write_text(
+            report.read_text(encoding="utf-8").rstrip("\n") + f"\n\n{stamp.line()}\n",
+            encoding="utf-8",
+        )
     skipped = sum(r.error.startswith(harness.LIMIT_SPENT) for r in results)
     spent = sum(r.cost_usd for r in results)
     typer.echo(f"потрачено ${spent:.4f} из ${max_usd:g}; не начато из-за лимита: {skipped}")
@@ -911,18 +965,30 @@ def matrix_rescore_cmd(
         str, typer.Option(help="часть текста ошибки подсчёта, например имя модели эмбеддингов")
     ],
     profile: Annotated[str | None, typer.Option(help="профиль: судья и эмбеддинги")] = None,
+    final: Annotated[
+        bool, typer.Option("--final", help="запуск финальной матрицы (те же замки, что у matrix)")
+    ] = False,
 ) -> None:
     """Пересчитать метрики случаев, где интервью прошло, а подсчёт упал (решение автора 24.12):
     судья и эмбеддинги — заново по сохранённому проекту, без нового интервью. Строка случая
     дописывается в progress (rescored = true), results-*.csv, .md и пары пишутся заново из него."""
+    from reqgraph_evals import final as final_locks
     from reqgraph_evals.metrics import harness
 
     if profile is None:
         typer.echo("--profile: укажите профиль моделей (free, cheap, …) явно", err=True)
         raise typer.Exit(2)
     stem = progress.name.removesuffix(".progress.jsonl")
-    runs = REPORTS.parent / "runs" / "matrix" / stem
-    done = asyncio.run(harness.rescore(progress, runs, match=match, profile=profile))
+    if final:
+        test = sorted({r.scenario for r, _ in harness._read_progress(progress).values()})
+        found = final_locks.problems(test)
+        if found:
+            typer.echo("--final: пересчёт не запускается:", err=True)
+            for problem in found:
+                typer.echo(f"  {problem}", err=True)
+            raise typer.Exit(2)
+    runs = REPORTS.parent / "runs" / ("final" if final else "matrix") / stem
+    done = asyncio.run(harness.rescore(progress, runs, match=match, profile=profile, final=final))
     saved = harness._read_progress(progress)
     results = [r for r, _ in saved.values()]
     pairs = [p for _, case_pairs in saved.values() for p in case_pairs]

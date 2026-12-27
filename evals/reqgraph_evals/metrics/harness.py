@@ -181,9 +181,10 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
     judge_model: Model | None = None
     embedder: EmbeddingModel | None = None
     root: Path = SCENARIOS
+    final: bool = False  # test scenarios: only the final matrix of S6 (final.py)
 
     async def evaluate(self, ctx: EvaluatorContext[RunInputs, RunOutput, None]) -> dict[str, float]:
-        scenario = load_scenario(ctx.inputs.scenario, self.root)
+        scenario = load_scenario(ctx.inputs.scenario, self.root, final=self.final)
         graph = FileStore(ctx.output.project).load().graph
         calls = self.collected.judge_calls.setdefault(ctx.inputs.name, [])
         model, model_id = (
@@ -251,6 +252,7 @@ def run_task(
     models: Mapping[str, Model] | None = None,
     sim_model: Model | None = None,
     root: Path = SCENARIOS,
+    final: bool = False,
 ) -> Task:
     """The task of a case: the interview with the simulator, the project kept for the metrics."""
 
@@ -268,6 +270,7 @@ def run_task(
                 root=root,
                 keep=runs / inputs.method,
                 it_level=inputs.it_level,
+                final=final,
             )
             return RunOutput(row, runs / inputs.method / case)
         questions = len(questionnaire()) if options.interviewer == "questionnaire" else max_turns
@@ -289,6 +292,7 @@ def run_task(
             dialogs=None if dialogs is None else dialogs / inputs.method,  # a case per method
             keep=runs / inputs.method,
             it_level=inputs.it_level,
+            final=final,
         )
         return RunOutput(row, runs / inputs.method / case)
 
@@ -315,6 +319,7 @@ async def evaluate(
     root: Path = SCENARIOS,
     max_usd: float | None = None,
     progress: Path | None = None,
+    final: bool = False,
 ) -> tuple[list[Result], list[dict[str, Any]]]:
     """Run (or read) every case, score it, return the rows of results.csv and the judged pairs.
 
@@ -348,7 +353,13 @@ async def evaluate(
             case_pairs = []
         else:
             result, case_pairs = await _evaluate_one(
-                inputs, task, profile=profile, judge_model=judge_model, embedder=embedder, root=root
+                inputs,
+                task,
+                profile=profile,
+                judge_model=judge_model,
+                embedder=embedder,
+                root=root,
+                final=final,
             )
             if before is not None:
                 result.attempt = before[0].attempt + 1
@@ -367,6 +378,7 @@ async def _evaluate_one(
     judge_model: Model | None,
     embedder: EmbeddingModel | None,
     root: Path,
+    final: bool = False,
 ) -> tuple[Result, list[dict[str, Any]]]:
     """One case through pydantic-evals: the run (or the saved one) and its scores."""
     collected = Collected()
@@ -374,7 +386,7 @@ async def _evaluate_one(
         name="reqgraph",
         cases=[Case(name=inputs.name, inputs=inputs)],
         evaluators=[
-            RecallEvaluator(collected, profile, judge_model, embedder, root),
+            RecallEvaluator(collected, profile, judge_model, embedder, root, final),
             QualityEvaluator(),
         ],
     )
@@ -444,6 +456,7 @@ async def rescore(
     judge_model: Model | None = None,
     embedder: EmbeddingModel | None = None,
     root: Path = SCENARIOS,
+    final: bool = False,
 ) -> list[Result]:
     """Score again the saved cases whose scoring failed with an error containing ``match`` (the
     embedding model's name, 24.12): the interview ran to its end and its project is kept in
@@ -474,7 +487,13 @@ async def rescore(
         )
         task = saved_task({inputs.case: row}, runs / before.method)
         result, pairs = await _evaluate_one(
-            inputs, task, profile=profile, judge_model=judge_model, embedder=embedder, root=root
+            inputs,
+            task,
+            profile=profile,
+            judge_model=judge_model,
+            embedder=embedder,
+            root=root,
+            final=final,
         )
         result.attempt, result.rescored = before.attempt, True
         _write_progress(progress, result, pairs)
