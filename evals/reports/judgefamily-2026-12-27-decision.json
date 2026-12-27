@@ -1,0 +1,52 @@
+{
+ "models": {
+  "polza/meta-llama/llama-3.3-70b-instruct": {
+   "s6_rub": 1624.5,
+   "checks": {
+    "kappa_low": true,
+    "kappa_point": true,
+    "methods": false,
+    "errors": true,
+    "s6_cost": false
+   },
+   "passes": false
+  },
+  "polza/mistralai/mistral-small-2603": {
+   "s6_rub": 345.8,
+   "checks": {
+    "kappa_low": true,
+    "kappa_point": true,
+    "methods": false,
+    "errors": true,
+    "s6_cost": true
+   },
+   "passes": false
+  },
+  "polza/qwen/qwen3.8-27b": {
+   "s6_rub": 446.6,
+   "checks": {
+    "kappa_low": true,
+    "kappa_point": true,
+    "methods": false,
+    "errors": true,
+    "s6_cost": true
+   },
+   "passes": false
+  },
+  "polza/z-ai/glm-5.3-flash": {
+   "s6_rub": 206.5,
+   "checks": {
+    "kappa_low": true,
+    "kappa_point": true,
+    "methods": false,
+    "errors": true,
+    "s6_cost": true
+   },
+   "passes": false
+  }
+ },
+ "chosen": null,
+ "full_check": null,
+ "judge": "polza/qwen/qwen3.8-27b",
+ "author_decides": false
+}

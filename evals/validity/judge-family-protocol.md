@@ -120,3 +120,8 @@ uv run python -m reqgraph_evals.judgefamily run --model polza/<id> --set t608 [-
 uv run python -m reqgraph_evals.judgefamily run --model polza/<id> --set full --pairs <пары k10> --out evals/reports/judgefamily-<дата>-<модель>-full.json
 uv run python -m reqgraph_evals.judgefamily decide evals/reports/judgefamily-<дата>-*.json --out evals/reports/judgefamily-<дата>-decision.json
 ```
+
+## Результат (27.12.2026, после замера)
+
+Отчёт — `evals/reports/judgefamily-2026-12-27.md`. Не прошла ни одна модель: κ на B3 у всех ниже 0,6
+(Qwen и GLM 0,58, Mistral 0,52, Llama 0,46). По п. 4 судьёй остаётся Qwen с принятой поправкой recall.
