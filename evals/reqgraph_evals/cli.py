@@ -988,6 +988,55 @@ def stats_compare_cmd(
     typer.echo(text)
 
 
+@stats_app.command("correct")
+def stats_correct_cmd(
+    results: ResultFiles,
+    test: Annotated[
+        list[str],
+        typer.Option(help="гипотеза:метрика:a:b, можно несколько, например H1a:recall_k12:M2:B3"),
+    ],
+    key: Annotated[
+        Path,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="ключ проверки судьи T-608 (code, method, judge); лежит вне git",
+        ),
+    ],
+    labels: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="разметка автора (code, level)")
+    ] = Path("evals/validity/judge/labels-alexey.csv"),
+    name: Annotated[str, typer.Option(help="имя отчёта: correction-<имя>.csv и .md")] = "",
+    failed: Annotated[str, typer.Option(help="zero (план, раздел 4) или drop")] = "zero",
+) -> None:
+    """recall с поправкой Рогана — Гладена на ошибку судьи (протокол T-608, решение автора 27.12):
+    сырая разница, с общими Se и Sp и с Se и Sp каждого метода, интервалы бутстрепа."""
+    from reqgraph_evals.metrics import correction, stats
+
+    if failed not in ("zero", "drop"):
+        typer.echo("--failed: zero или drop", err=True)
+        raise typer.Exit(2)
+    chosen = stats.select(results, failed=failed)  # type: ignore[arg-type]
+    items = correction.read_labels(labels, key)
+    out = []
+    try:
+        for hypothesis, metric, a, b in _tests(test):
+            out.append((hypothesis, correction.compare(chosen.rows, items, metric, a, b)))
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    text = correction.markdown(
+        out, items, source=", ".join(p.name for p in results), labels=labels.as_posix()
+    ) + stats.selection_markdown(chosen, failed=failed)
+    if name:
+        stats.write(
+            [{"hypothesis": h, **stats.as_rows([c])[0]} for h, c in out],
+            REPORTS / f"correction-{name}.csv",
+        )
+        (REPORTS / f"correction-{name}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
 @stats_app.command("power")
 def stats_power_cmd(
     results: ResultFiles,
