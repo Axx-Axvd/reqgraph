@@ -536,6 +536,37 @@ def agreement_cmd(
     typer.echo(text)
 
 
+@app.command("rate")
+def rate_cmd(
+    on: Annotated[
+        str | None, typer.Option("--date", help="дата курса ГГГГ-ММ-ДД; без неё — сегодняшний")
+    ] = None,
+    rate: Annotated[
+        float | None,
+        typer.Option(min=0.0001, help="курс вручную, если www.cbr.ru закрыт (нужна --date)"),
+    ] = None,
+    write: Annotated[bool, typer.Option(help="записать курс в roles.yaml (rub_per_usd)")] = False,
+) -> None:
+    """Курс доллара ЦБ РФ для rub_per_usd в roles.yaml: ставится перед матрицей, по нему
+    рублёвый счёт Polza.ai переводится в доллары (--max-usd, cost_usd в results-*.csv)."""
+    from reqgraph.llm.config import ROLES_YAML
+
+    from reqgraph_evals import cbr
+
+    day = date.fromisoformat(on) if on else None
+    if rate is not None:
+        if day is None:
+            typer.echo("--rate: укажите и --date — день, на который ЦБ установил курс", err=True)
+            raise typer.Exit(2)
+        value = rate
+    else:
+        value, day = cbr.fetch_usd(day)
+    typer.echo(f"курс ЦБ на {day.isoformat()}: {value:g} ₽ за $1")
+    if write:
+        old = cbr.write_rate(ROLES_YAML, value, day)
+        typer.echo(f"{ROLES_YAML}: {old} -> rub_per_usd: {value:g}")
+
+
 @app.command("budget")
 def budget_cmd(
     name: Annotated[str, typer.Argument(help="имя отчёта results-… без .csv в evals/reports")],

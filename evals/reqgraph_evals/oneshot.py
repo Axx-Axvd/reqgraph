@@ -29,7 +29,7 @@ from reqgraph.llm.prompts import read_prompt
 from reqgraph.llm.router import CallStats, structured
 from reqgraph.sim.stakeholder import Character
 
-from reqgraph_evals.interview import Row, case_key, models_of
+from reqgraph_evals.interview import Row, case_key, models_of, upstreams_of
 from reqgraph_evals.scenario import SCENARIOS, load_scenario
 
 ROLE = "analyst"
@@ -145,6 +145,7 @@ async def run_one_shot(
             return row
         row.llm_calls = 1
         row.models = models_of([asdict(stats)])
+        row.upstreams = upstreams_of([asdict(stats)])
         row.fallback_calls = int(stats.fallback)
         row.input_tokens, row.output_tokens = stats.input_tokens, stats.output_tokens
         row.cost_usd, row.latency_ms = stats.cost_usd, stats.latency_ms

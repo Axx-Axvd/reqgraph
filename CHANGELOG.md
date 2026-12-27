@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: results.csv records the upstreams behind Polza.ai or OpenRouter for every role (`upstreams`); `reqgraph-evals rate` sets `rub_per_usd` from the Bank of Russia rate
 - evals: `python -m reqgraph_evals.judgefamily` — comparison of judge models on the T-608 labels and the selection rule (T-610)
 - evals: the recall judge sees the 10 nearest requirements instead of 3 (`evals/validity/candidates-protocol.md`, T-608)
 - evals: `reqgraph-evals budget <results> --exact` — recall after k questions from a saved run: report, numbers and an SVG chart (T-612)
