@@ -1,0 +1,137 @@
+{
+ "agree": {
+  "labelled": {
+   "a": 200,
+   "b": 200,
+   "both": 200,
+   "key": 200
+  },
+  "humans": {
+   "n": 200,
+   "kappa": 0.7416,
+   "agreement": 0.87,
+   "low": 0.6469,
+   "high": 0.8303
+  },
+  "humans_3": {
+   "n": 200,
+   "kappa": 0.5137,
+   "agreement": 0.7,
+   "low": 0.4218,
+   "high": 0.6041
+  },
+  "humans_by_run": {
+   "n": 200,
+   "kappa": 0.7416,
+   "agreement": 0.87,
+   "low": 0.6306,
+   "high": 0.8408
+  },
+  "disagreements": 60,
+  "judge": {
+   "n": 200,
+   "kappa": 0.7614,
+   "agreement": 0.88,
+   "low": 0.667,
+   "high": 0.8499
+  },
+  "judge_3": {
+   "n": 200,
+   "kappa": 0.5716,
+   "agreement": 0.74,
+   "low": 0.4826,
+   "high": 0.6607
+  },
+  "judge_by_run": {
+   "n": 200,
+   "kappa": 0.7614,
+   "agreement": 0.88,
+   "low": 0.6639,
+   "high": 0.8503
+  },
+  "by_method": {
+   "M2": {
+    "n": 40,
+    "kappa": 0.7022,
+    "agreement": 0.85,
+    "low": 0.4611,
+    "high": 0.8992
+   },
+   "M1": {
+    "n": 40,
+    "kappa": 0.85,
+    "agreement": 0.925,
+    "low": 0.6602,
+    "high": 1.0
+   },
+   "B1": {
+    "n": 40,
+    "kappa": 0.75,
+    "agreement": 0.875,
+    "low": 0.5238,
+    "high": 0.9485
+   },
+   "B2": {
+    "n": 40,
+    "kappa": 0.8997,
+    "agreement": 0.95,
+    "low": 0.7423,
+    "high": 1.0
+   },
+   "B3": {
+    "n": 40,
+    "kappa": 0.5833,
+    "agreement": 0.8,
+    "low": 0.3269,
+    "high": 0.8182
+   }
+  },
+  "by_character": {
+   "cooperative": {
+    "n": 66,
+    "kappa": 0.7163,
+    "agreement": 0.8636,
+    "low": 0.5247,
+    "high": 0.8759
+   },
+   "vague": {
+    "n": 66,
+    "kappa": 0.7179,
+    "agreement": 0.8636,
+    "low": 0.5387,
+    "high": 0.8736
+   },
+   "contradictory": {
+    "n": 68,
+    "kappa": 0.8235,
+    "agreement": 0.9118,
+    "low": 0.6792,
+    "high": 0.941
+   }
+  },
+  "confusion": {
+   "partial→none": 12,
+   "partial→full": 16,
+   "full→partial": 3,
+   "none→partial": 16,
+   "full→none": 1,
+   "none→full": 4
+  },
+  "rule": {
+   "low": true,
+   "vs_humans": true,
+   "methods": false,
+   "fits": false
+  }
+ },
+ "outside": {
+  "n": 40,
+  "outside": 6,
+  "share": 0.15,
+  "low": 0.07061091708507435,
+  "high": 0.2907262603902003,
+  "lost": 1,
+  "lost_share": 0.025,
+  "passes": false
+ }
+}
