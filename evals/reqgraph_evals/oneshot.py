@@ -82,9 +82,10 @@ async def run_one_shot(
     root: Path = SCENARIOS,
     keep: Path | None = None,
     it_level: int | None = 3,
+    final: bool = False,
 ) -> Row:
     """One request for the case whose M1 run is kept in `source`; the project goes to `keep`."""
-    scenario = load_scenario(scenario_id, root)
+    scenario = load_scenario(scenario_id, root, final=final)  # test only in the final matrix
     cfg = load_roles()
     row = Row(scenario_id, character, repeat, "one-shot", "B1", package_version=version("reqgraph"))
     row.it_level = "persona" if it_level is None else str(it_level)  # the level of the M1 interview

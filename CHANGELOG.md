@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: `reqgraph-evals matrix --final` — the final S6 matrix on test scenarios, opened only with a whole seal, scenarios named one by one and an approved committed analysis plan (T-602)
 - evals: results.csv records the upstreams behind Polza.ai or OpenRouter for every role (`upstreams`); `reqgraph-evals rate` sets `rub_per_usd` from the Bank of Russia rate
 - evals: `python -m reqgraph_evals.judgefamily` — comparison of judge models on the T-608 labels and the selection rule (T-610)
 - evals: the recall judge sees the 10 nearest requirements instead of 3 (`evals/validity/candidates-protocol.md`, T-608)

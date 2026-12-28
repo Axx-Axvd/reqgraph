@@ -127,8 +127,9 @@ async def run_interview(
     root: Path = SCENARIOS,
     dialogs: Path | None = None,
     keep: Path | None = None,
+    final: bool = False,
 ) -> Row:
-    scenario = load_scenario(scenario_id, root)
+    scenario = load_scenario(scenario_id, root, final=final)  # test only in the final matrix
     cfg = load_roles()
     row = Row(
         scenario_id, character, repeat, interviewer, method, package_version=version("reqgraph")
