@@ -1,11 +1,9 @@
 """Is a question of the coverage interviewer (M2) narrow (T-321)? Checked by code, not a model.
 
-The dev run of 24.12 showed M2 already asks every area once before any again (T-318), yet after
-12 questions the client had told it less than the questionnaire B3 (56% of the hidden
-requirements against 69%). Half of its questions named examples («например, врач заболел…»),
-cut the area with «кроме…» or held several questions, though the prompt forbids it; B3 asks short
-open questions about the whole area. A question with such a flaw is asked again once with the
-reasons; the second answer is kept as it is, so the interview never stalls on the check.
+M2 named examples («например, врач заболел…»), cut the area with «кроме…» or held several
+questions, though its prompt forbids it, while the questionnaire B3 asks short open questions about
+the whole area (the analysis is in docs/journal.md, 29.12). A question with such a flaw is asked
+again once with the reasons; the second answer is kept as it is, so the interview never stalls.
 """
 
 import re

@@ -311,3 +311,25 @@ async def test_without_the_tracker_the_question_is_not_checked(
     out = await interview(ctx, need=NO_NEED).start()
     assert out["__interrupt__"][0].value["question"] == NARROW["text"]  # M1 stays as it was
     assert len(prompts) == 1 and events_of(ctx, "question_retry") == []
+
+
+async def test_a_budget_stop_on_the_second_question_stops_the_run(
+    brief_context: Callable[..., RunContext], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from reqgraph.llm.router import BudgetExceeded
+
+    original = RunContext.ask
+    calls: list[str] = []
+
+    async def ask(self: RunContext, role: str, *args: Any, **kwargs: Any) -> Any:
+        calls.append(role)
+        if role == "interviewer" and calls.count("interviewer") == 2:
+            raise BudgetExceeded("the run budget is spent")
+        return await original(self, role, *args, **kwargs)
+
+    monkeypatch.setattr(RunContext, "ask", ask)
+    models = stub_models() | {"interviewer": recording([NARROW], [])}
+    ctx = brief_context(models=models, max_turns=1, max_iter=0)
+    out = await interview(ctx).start()
+    assert "__interrupt__" not in out and out["stop"] == "budget"
+    assert {"type": "stop", "reason": "budget", "node": "interviewer"} in events_of(ctx, "stop")

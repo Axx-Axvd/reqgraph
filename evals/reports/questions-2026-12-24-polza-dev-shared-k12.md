@@ -20,3 +20,5 @@
 | rules | 1.67 | 1.78 |
 | scenarios | 1.78 | 2.33 |
 | stakeholders | 1.78 | 1.56 |
+
+Команда: `python -m reqgraph_evals.questions results-2026-12-24-polza-dev-shared --pairs evals/reports/labels/verdicts-2026-12-24-polza-dev-shared-k3-k10.csv --level level_k10 --out evals/reports/questions-2026-12-24-polza-dev-shared-k12.md`.

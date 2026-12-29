@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from reqgraph_evals.questions import markdown, questions, summarize
+from reqgraph_evals.questions import found_in_full, markdown, questions, summarize
 
 DIALOG = """# Диалог dev-01 · cooperative
 
@@ -56,3 +56,13 @@ def test_told_found_and_flawed_after_k(tmp_path: Path) -> None:
     assert dict(t.first) == {"exceptions": [1]}  # only the first question about an area
     text = markdown({"M2": t}, 2, "results-x")
     assert "| M2 | 50.0% | 25.0% | 50.0% | 1 из 2 |" in text
+
+
+def test_a_verdicts_file_gives_the_level_of_one_variant(tmp_path: Path) -> None:
+    path = tmp_path / "verdicts.csv"
+    path.write_text(
+        "run,hidden_id,level_k3,level_k10\nr1,H-001,full,partial\nr1,H-002,partial,full\n",
+        encoding="utf-8",
+    )
+    assert found_in_full(path, "level_k10") == {"r1": {"H-002"}}
+    assert found_in_full(path, "level_k3") == {"r1": {"H-001"}}

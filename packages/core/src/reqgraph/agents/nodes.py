@@ -166,8 +166,9 @@ async def interviewer(state: RunState, runtime: Runtime[RunContext]) -> dict[str
         ctx.events.emit("question_retry", turn=state["turns"] + 1, reasons=len(found))
         note = load_prompt("interviewer/retry").render(question=question.text, flaws=found)
         try:
+            retry = load_prompt("interviewer/retry")  # its hash goes into the run records
             question, budget = await ctx.ask(
-                "interviewer", prompt + "\n\n" + note, Question, budget, template=template
+                "interviewer", prompt + "\n\n" + note, Question, budget, template=retry
             )
         except BudgetExceeded:
             ctx.events.emit("stop", reason="budget", node="interviewer")

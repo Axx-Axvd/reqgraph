@@ -9,12 +9,14 @@ the simulator's marks of what it told after each question) and the judged pairs
 - what the first question about each area gave (M2 names the area; B3 asks in the fixed order of
   its questionnaire), and how many questions the check of T-321 would send back.
 
-Run: uv run python -m reqgraph_evals.questions results-2026-12-24-polza-dev-shared --k 12
+Run: uv run python -m reqgraph_evals.questions results-2026-12-24-polza-dev-shared --k 12 \\
+    --pairs evals/reports/labels/verdicts-2026-12-24-polza-dev-shared-k3-k10.csv --level level_k10
 """
 
 import argparse
 import csv
 import re
+import sys
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -90,11 +92,14 @@ def _run(case: str, method: str) -> str:
     return f"{head}-{method}-{rep}"
 
 
-def found_in_full(pairs: Path) -> dict[str, set[str]]:
+def found_in_full(pairs: Path, column: str | None = None) -> dict[str, set[str]]:
+    """Hidden requirements found in full per run: from judged pairs (`judge`, `level`) or from a
+    verdicts file of T-608 with a level per variant (`column`, e.g. level_k10)."""
     found: dict[str, set[str]] = defaultdict(set)
     with pairs.open(encoding="utf-8") as fh:
         for p in csv.DictReader(fh):
-            if p["judge"] == "True" and p["level"] == "full":
+            full = p[column] == "full" if column else p["judge"] == "True" and p["level"] == "full"
+            if full:
                 found[p["run"]].add(p["hidden_id"])
     return found
 
@@ -172,6 +177,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--k", type=int, default=12)
     parser.add_argument("--methods", default="M2,B3")
     parser.add_argument("--pairs", type=Path, help="default: reports/labels/pairs-<name>.csv")
+    parser.add_argument(
+        "--level", help="a verdicts file's column instead of judge/level, e.g. level_k10"
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     dialogs = REPORTS / "dialogs" / args.name
@@ -181,8 +189,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     hidden = {
         s: [h.id for h in load_scenario(s).hidden.requirements if not h.in_brief] for s in scenarios
     }
-    totals = summarize(dialogs, found_in_full(pairs), hidden, methods, args.k)
-    text = markdown(totals, args.k, args.name)
+    totals = summarize(dialogs, found_in_full(pairs, args.level), hidden, methods, args.k)
+    command = " ".join(["python -m reqgraph_evals.questions", *(argv or sys.argv[1:])])
+    text = markdown(totals, args.k, args.name) + f"\nКоманда: `{command}`.\n"
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     print(text)

@@ -66,6 +66,7 @@ class Row:
     off_topic: int = 0  # told items whose area is not the area the question aimed at
     empty: int = 0  # questions whose answer told no hidden requirement anew (T-305)
     not_understood: int = 0  # T-316: answers «I do not understand», no requirement told
+    question_retries: int = 0  # T-321: narrow questions of M2 asked again
     partly_understood: int = 0  # T-316: understood from an example, told in general words
     coverage: str = ""  # area got/need at the end
     requirements: int = 0
@@ -253,6 +254,7 @@ def _fill(
     row.fallback_calls = sum(bool(c.get("fallback")) for c in calls)
     row.failed_calls = sum(c.get("outcome") == "failed" for c in calls)
     row.llm_failed = sum(e["type"] == "llm_failed" for e in events)
+    row.question_retries = sum(e["type"] == "question_retry" for e in events)
     row.stops = ", ".join(
         f"{e.get('reason', '')}@{e.get('node', '')}" for e in events if e["type"] == "stop"
     )
