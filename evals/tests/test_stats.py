@@ -186,3 +186,15 @@ def test_failed_runs_follow_the_plan(tmp_path: Path) -> None:
     dropped = stats.select([path], failed="drop", fallback=False)
     assert [r["run"] for r in dropped.rows] == ["ok"] and dropped.fallback_left_out == 1
     assert "с метрикой 0 — 2" in stats.selection_markdown(main)
+
+
+def test_power_refuses_a_file_where_the_two_methods_share_no_scenario(tmp_path: Path) -> None:
+    """A budget summary or a wrong column gives no pairs: the report must not print a difference."""
+    from reqgraph_evals.cli import app
+    from typer.testing import CliRunner
+
+    table = tmp_path / "budget.csv"
+    table.write_text("section,name,k,n,mean\nrecall,M2,12,9,0.4\n", encoding="utf-8")
+    result = CliRunner().invoke(app, ["stats", "power", str(table), "--metric", "recall_k12"])
+    assert result.exit_code == 2
+    assert "нет сценариев" in result.output
