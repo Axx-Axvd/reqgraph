@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: the S6 report and /eval show next to the conclusions the matches counted for several references, the simulator taking back its words (`reqgraph-evals stats retracts`), the T-306 pilot gap and the T-607 verdict (T-605); results.csv records `matched_shared` — full matches that share a found node with another reference
 - evals: results.csv records how matching picked the judge's candidates (`match_top_k`, `match_floor`), and the matrix summary warns which methods have failed runs left out of the means
 - evals: `reqgraph-evals stats report` — the S6 report by the analysis plan (H1a–H3 with Holm, sensitivity checks, tables, charts) and the public /eval page built from it; until the final matrix it shows the dev run of 24.12 marked as not a result (T-605)
 - evals: `grounded` and `assumptions` in results.csv and the method summary — the share of requirements (assumptions left out) derived from a client turn or the brief, counted by code; `reqgraph-evals grounded <results>` counts it from the projects of a saved matrix; the S6 report and /eval show it with the share of assumptions, of requirements from the brief only and requirements per hidden one found (`stats report --grounded` for runs scored before) (T-611)

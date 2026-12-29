@@ -39,6 +39,7 @@ from reqgraph_evals.metrics.recall import (
     judge_prompt,
     recall,
     recall_at,
+    shared_matches,
 )
 from reqgraph_evals.scenario import SCENARIOS, load_scenario
 
@@ -127,6 +128,8 @@ class Result:
     recall_all: float = 0.0  # the whole reference, the brief and assumptions included
     hidden: int = 0
     matched: int = 0
+    # plan 4a: of `matched`, those that share a found node with another reference (T-605)
+    matched_shared: int | None = None
     recall_per_10q: float = 0.0
     # T-612: recall had the interview stopped after k questions (the same k for every method)
     recall_k6: float | None = None
@@ -243,6 +246,7 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
             "recall_all": round(result.recall_all, 4),
             "hidden": result.hidden,
             "matched": len(result.matched),
+            "matched_shared": shared_matches(result.matched),
             "match_top_k": TOP_K,
             "match_floor": FLOOR,
             **by_group(scenario.hidden.requirements, result.matched),
@@ -598,6 +602,7 @@ def _result(
         "hidden_unique",
         "matched_typical",
         "matched_unique",
+        "matched_shared",
         "assumptions",
         "from_brief",
     ):
