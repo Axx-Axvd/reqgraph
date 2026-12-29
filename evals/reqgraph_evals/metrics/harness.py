@@ -26,7 +26,6 @@ from reqgraph.llm.router import CallStats, structured
 from reqgraph.sim.stakeholder import Character
 
 from reqgraph_evals import interview, oneshot
-from reqgraph_evals.metrics.grounded import grounded
 from reqgraph_evals.metrics.quality import quality
 from reqgraph_evals.metrics.recall import (
     KS,
@@ -239,10 +238,8 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
 @dataclass
 class QualityEvaluator(Evaluator[RunInputs, RunOutput, None]):
     async def evaluate(self, ctx: EvaluatorContext[RunInputs, RunOutput, None]) -> dict[str, float]:
-        q = await quality(ctx.output.project)
-        g = grounded(FileStore(ctx.output.project).load().graph)
-        scores = {k: v for k, v in q.to_dict().items() if k in RESULT_FIELDS}
-        return {**scores, "grounded": g.grounded, "assumptions": g.assumptions}
+        q = await quality(ctx.output.project)  # grounded and assumptions too (T-611)
+        return {k: v for k, v in q.to_dict().items() if k in RESULT_FIELDS and v is not None}
 
 
 def _pair(run: str, pair: Pair) -> dict[str, Any]:

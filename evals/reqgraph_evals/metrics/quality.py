@@ -19,6 +19,8 @@ from reqgraph.graph.edges import Rel
 from reqgraph.graph.nodes import C4Node, ProcessNode
 from reqgraph.graph.store import FileStore
 
+from reqgraph_evals.metrics.grounded import grounded
+
 AMBIGUITY = ("ISO-001", "ISO-002", "ISO-003", "ISO-004")
 KINDS = ("BR", "UR", "FR", "NFR", "CON")
 
@@ -52,6 +54,8 @@ class Quality:
     orphan_rate: float = 0.0
     errors: int = 0
     warnings: int = 0
+    grounded: float | None = None  # T-611, metrics/grounded.py
+    assumptions: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -89,6 +93,7 @@ def measure(graph: Any, report: CIReport, *, has_erd: bool) -> Quality:
     frs = [n.id for n in graph.nodes_of("FR")]
     realized = {e.src for e in graph.edges if e.rel is Rel.REALIZED_BY}
     orphans = {n for f in report.findings if f.check_id == "TRC-003" for n in f.node_ids}
+    sources = grounded(graph)
     return Quality(
         requirements=len(requirements),
         ambiguity=_share(len(vague), len(requirements)),
@@ -100,4 +105,6 @@ def measure(graph: Any, report: CIReport, *, has_erd: bool) -> Quality:
         orphan_rate=_share(len(orphans), model_elements(graph)),
         errors=report.summary.errors,
         warnings=report.summary.warnings,
+        grounded=sources.grounded,
+        assumptions=sources.assumptions,
     )

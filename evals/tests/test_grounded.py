@@ -11,7 +11,10 @@ from reqgraph.graph.store.config import ProjectConfig
 from reqgraph.graph.store.project import Project
 from reqgraph_evals import cli
 from reqgraph_evals.metrics import grounded, harness
+from reqgraph_evals.metrics.quality import quality
 from typer.testing import CliRunner
+
+GARAGE61 = Path(__file__).resolve().parents[2] / "examples" / "garage61"
 
 
 def _turn(tmp: str, role: str) -> dict[str, object]:
@@ -56,12 +59,20 @@ def test_grounded_counts_client_turns_and_the_brief_and_leaves_assumptions_out()
     assert g.grounded == 0.6  # 3 of the 5 that are not assumptions
 
 
-def test_a_graph_without_requirements_is_zero() -> None:
-    assert grounded.grounded(ArtifactGraph.empty()).grounded == 0.0
+def test_a_graph_without_requirements_has_nothing_to_measure() -> None:
+    assert grounded.grounded(ArtifactGraph.empty()).grounded is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_quality_of_a_project_carries_grounded(anyio_backend: str) -> None:
+    q = await quality(GARAGE61)
+    assert q.grounded is not None and 0 < q.grounded <= 1 and isinstance(q.assumptions, int)
 
 
 def _results(path: Path, rows: list[dict[str, str]]) -> None:
-    names = ["run", "scenario", "character", "method", "repeat", "it_level", "recall", "error"]
+    names = ["run", "scenario", "character", "method", "repeat", "it_level", "recall", "matched"]
+    names.append("error")
     with path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=names)
         writer.writeheader()
@@ -85,6 +96,7 @@ def test_the_command_rescores_a_saved_matrix_from_its_projects(
                 "run": "dev-01-cooperative-M2-r1",
                 "method": "M2",
                 "recall": "0.5",
+                "matched": "2",
                 "error": "",
             },
             {
@@ -92,6 +104,7 @@ def test_the_command_rescores_a_saved_matrix_from_its_projects(
                 "run": "dev-01-cooperative-M1-r1",
                 "method": "M1",
                 "recall": "0",
+                "matched": "",
                 "error": "boom",
             },
         ],
@@ -100,10 +113,19 @@ def test_the_command_rescores_a_saved_matrix_from_its_projects(
     out = CliRunner().invoke(cli.app, ["grounded", "results-x", "--runs", str(runs)])
     assert out.exit_code == 0, out.output
     text = (reports / "grounded-x.md").read_text(encoding="utf-8")
-    assert "| M2 | 1 | 50% | 60.0% |" in text and "Исключено прогонов: 1." in text
+    assert "| M2 | 1 | 50% | 60.0% | 60.0% | 6.0 | 16.7% | 20.0% | 3.0 |" in text
+    assert "Исключено прогонов: 1." in text and "во всех" not in text
     with (reports / "grounded-x.csv").open(encoding="utf-8") as fh:
         saved = list(csv.DictReader(fh))
     assert saved[0]["grounded"] == "0.6" and saved[0]["no_source"] == "1"
+
+
+def test_the_command_needs_the_results_and_the_projects(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "REPORTS", tmp_path)
+    out = CliRunner().invoke(cli.app, ["grounded", "results-none", "--runs", str(tmp_path)])
+    assert out.exit_code == 2
 
 
 def test_results_carry_grounded_and_the_summary_shows_it() -> None:

@@ -34,9 +34,10 @@ class Grounded:
     no_source: int = 0  # derived from no turn at all
 
     @property
-    def grounded(self) -> float:
+    def grounded(self) -> float | None:
+        """None: nothing to measure (no requirements, or all of them assumptions)."""
         told = self.requirements - self.assumptions
-        return round(self.sourced / told, 4) if told else 0.0
+        return round(self.sourced / told, 4) if told else None
 
 
 def grounded(graph: ArtifactGraph) -> Grounded:
@@ -70,7 +71,8 @@ class Row:
     scenario: str
     character: str
     recall: float
-    grounded: float
+    matched: int  # hidden requirements found in full (results.csv)
+    grounded: float | None
     requirements: int
     assumptions: int
     sourced: int
@@ -105,6 +107,7 @@ def rescore(results: Path, runs: Path) -> tuple[list[Row], list[str]]:
                     r["scenario"],
                     r["character"],
                     float(r["recall"]),
+                    int(r["matched"] or 0),
                     g.grounded,
                     **asdict(g),
                 )
@@ -130,19 +133,35 @@ def by_method(rows: Sequence[Row], order: Sequence[str]) -> dict[str, dict[str, 
             continue
         n = len(mine)
         told = sum(r.requirements - r.assumptions for r in mine)
+        total = sum(r.requirements for r in mine)
+        matched = sum(r.matched for r in mine)
+        known = [r.grounded for r in mine if r.grounded is not None]
         out[method] = {
             "runs": n,
             "recall": sum(r.recall for r in mine) / n,
-            "grounded": sum(r.grounded for r in mine) / n,
-            "grounded_min": min(r.grounded for r in mine),
-            "requirements": sum(r.requirements for r in mine) / n,
-            "assumptions": sum(r.assumptions for r in mine) / sum(r.requirements for r in mine),
-            "from_brief": sum(r.from_brief for r in mine) / told if told else 0.0,
+            "grounded": sum(known) / len(known) if known else None,
+            "grounded_min": min(known) if known else None,
+            "requirements": total / n,
+            "assumptions": sum(r.assumptions for r in mine) / total if total else None,
+            "from_brief": sum(r.from_brief for r in mine) / told if told else None,
+            # requirements written for one hidden requirement found in full: not a precision
+            # (requirements outside the reference may be right), only how many were written
+            "per_matched": total / matched if matched else None,
         }
     return out
 
 
+def _pct(value: float | None) -> str:
+    return "—" if value is None else f"{value:.1%}"
+
+
+def _num(value: float | None) -> str:
+    return "—" if value is None else f"{value:.1f}"
+
+
 def markdown(name: str, rows: Sequence[Row], skipped: Sequence[str], order: Sequence[str]) -> str:
+    stats = by_method(rows, order)
+    every = [r.grounded for r in rows if r.grounded is not None]
     lines = [
         f"# Обоснованность требований по проектам прогона {name} (T-611)",
         "",
@@ -162,34 +181,47 @@ def markdown(name: str, rows: Sequence[Row], skipped: Sequence[str], order: Sequ
         "требование говорит то же, что реплика, не проверяется: обоснованность по смыслу на людях "
         "не проверена.",
         "",
+        "**Мера выполняется по построению.** Ссылку на реплику ставит сама модель: промпт Analyst "
+        "(`agents/prompts/analyst/extract.md`, правила 5 и `sources`) велит писать требование без "
+        "реплики только как допущение, а проверка TRC-006 считает требование без источника "
+        "ошибкой. Поэтому `grounded` проверяет целостность конвейера, а не выдумки: значение ниже "
+        "100% — дефект прогона, а не результат метода. Методы различают только описательные "
+        "столбцы рядом.",
+        "",
+    ]
+    if every and min(every) == 1.0:
+        lines += [f"В этом запуске `grounded` = 100% во всех {len(every)} прогонах.", ""]
+    lines += [
         "## По методам",
         "",
         "Среднее по прогонам без ошибки. Допущений — доля от всех требований метода; только из "
-        "брифа — доля от требований без допущений.",
+        "брифа — доля от требований без допущений; требований на найденное — все требования "
+        "метода на одно скрытое требование, найденное полностью (`matched`). Последнее — не "
+        "точность: требования вне эталона могут быть верными; оно показывает, сколько записано.",
         "",
         "| Метод | Прогонов | recall | grounded | min grounded | Требований | Допущений "
-        "| Только из брифа |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Только из брифа | Требований на найденное |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
-    for method, s in by_method(rows, order).items():
+    for method, st in stats.items():
         lines.append(
-            f"| {method} | {s['runs']} | {s['recall']:.0%} | {s['grounded']:.1%} "
-            f"| {s['grounded_min']:.1%} | {s['requirements']:.1f} | {s['assumptions']:.1%} "
-            f"| {s['from_brief']:.1%} |"
+            f"| {method} | {st['runs']} | {st['recall']:.0%} | {_pct(st['grounded'])} "
+            f"| {_pct(st['grounded_min'])} | {st['requirements']:.1f} | {_pct(st['assumptions'])} "
+            f"| {_pct(st['from_brief'])} | {_num(st['per_matched'])} |"
         )
     lines += [
         "",
         "## По прогонам",
         "",
-        "| Прогон | recall | grounded | Требований | Допущений | Из реплик | только из брифа "
-        "| Только от интервьюера | Без источника |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Прогон | recall | Найдено | grounded | Требований | Допущений | Из реплик "
+        "| Только из брифа | Только от интервьюера | Без источника |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         lines.append(
-            f"| {r.run} | {r.recall:.0%} | {r.grounded:.1%} | {r.requirements} | {r.assumptions} "
-            f"| {r.sourced} | {r.from_brief} | {r.agent_only} | {r.no_source} |"
+            f"| {r.run} | {r.recall:.0%} | {r.matched} | {_pct(r.grounded)} | {r.requirements} "
+            f"| {r.assumptions} | {r.sourced} | {r.from_brief} | {r.agent_only} | {r.no_source} |"
         )
     lines += ["", f"Исключено прогонов: {len(skipped)}."]
-    lines += [f"- {s}" for s in skipped]
+    lines += [f"- {item}" for item in skipped]
     return "\n".join(lines) + "\n"
