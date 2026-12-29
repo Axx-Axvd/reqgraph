@@ -5,7 +5,8 @@
       "Edit(./evals/scenarios/test-*/**)",
       "Write(./evals/scenarios/test-*/**)",
       "Bash(cat evals/scenarios/test-*)",
-      "Bash(cat ./evals/scenarios/test-*)"
+      "Bash(cat ./evals/scenarios/test-*)",
+      "Bash(*scenarios/test-*)"
     ]
   }
 }
