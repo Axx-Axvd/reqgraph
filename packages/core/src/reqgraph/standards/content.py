@@ -3,7 +3,12 @@ system features, NFR by characteristic, interfaces, models, open issues, accepta
 assumptions and the traceability table. The Standards agent, TPL-001 and the exporters share it,
 so a section reads the same in the run, in the check and in the document."""
 
+import re
 from collections.abc import Mapping, Sequence
+from functools import cache
+from importlib.resources import files
+
+import yaml
 
 from reqgraph.graph.edges import Rel
 from reqgraph.graph.graph import ArtifactGraph
@@ -12,6 +17,7 @@ from reqgraph.graph.nodes import (
     Constraint,
     EntityNode,
     FunctionalReq,
+    InterviewTurn,
     Node,
     NonFunctionalReq,
     SectionNode,
@@ -110,6 +116,47 @@ def _models(graph: ArtifactGraph) -> tuple[str, list[str]]:
     return "\n\n".join(parts), [n.id for n in [*entities, *processes]]
 
 
+OPEN_LIMIT = 15  # client turns listed as open questions; the rest are counted
+EXCERPT = 120  # characters of the client's words shown next to the turn id
+
+
+@cache
+def _open_patterns() -> dict[str, re.Pattern[str]]:
+    """standards/open_questions.yaml: what in a client's reply makes it an open question."""
+    data = yaml.safe_load(
+        files("reqgraph.standards").joinpath("open_questions.yaml").read_text(encoding="utf-8")
+    )
+    return {k: re.compile("|".join(f"(?:{p})" for p in data[k]), re.I) for k in ("retract", "gap")}
+
+
+def _excerpt(text: str) -> str:
+    first = re.split(r"(?<=[.!?…])\s", text.strip(), maxsplit=1)[0]
+    return first if len(first) <= EXCERPT else first[: EXCERPT - 1].rstrip() + "…"
+
+
+def open_turns(graph: ArtifactGraph) -> list[tuple[str, list[str], str]]:
+    """Client replies the analyst has to clarify (T-607): the client takes back what was said
+    before (`retract`) or has not decided yet (`gap`). Same words in several turns go once."""
+    patterns = _open_patterns()
+    found: dict[tuple[str, str], list[str]] = {}
+    question = ""
+    for node in sorted(graph.nodes_of("TURN"), key=lambda n: n.id):
+        if not isinstance(node, InterviewTurn):
+            continue
+        if node.role == "agent":
+            question = node.text
+            continue
+        kind = next((k for k, p in patterns.items() if p.search(node.text)), None)
+        if kind:  # a gap reads by the question it leaves open, a retraction by the client's words
+            words = _excerpt(question if kind == "gap" and question else node.text)
+            found.setdefault((kind, words), []).append(node.id)
+    order = {"retract": 0, "gap": 1}
+    return sorted(
+        ((kind, ids, words) for (kind, words), ids in found.items()),
+        key=lambda x: (order[x[0]], x[1][0]),
+    )
+
+
 def _issues(graph: ArtifactGraph) -> tuple[str, list[str]]:
     lines, refs = [], []
     pairs = sorted(
@@ -123,6 +170,25 @@ def _issues(graph: ArtifactGraph) -> tuple[str, list[str]]:
             title = getattr(node, "title", None) or getattr(node, "name", "")
             lines.append(f"- {node.id} {title}: допущение аналитика — подтвердить у заказчика")
             refs.append(node.id)
+    if not any(
+        isinstance(n, NonFunctionalReq) and n.iso25010 == "security" for n in graph.nodes_of("NFR")
+    ):  # T-607: a system with no word on protecting its data is an open question, not a silence
+        lines.append(
+            "- Требования к защищённости не названы (кто к чему имеет доступ, защита данных, "
+            "журнал действий) — уточнить у заказчика"
+        )
+    turns = open_turns(graph)
+    what = {
+        "retract": "заказчик не подтверждает сказанное раньше: «{}»",
+        "gap": "заказчик ещё не решил или не знает ответа на вопрос «{}»",
+    }
+    for kind, ids, words in turns[:OPEN_LIMIT]:
+        again = f" (то же в {', '.join(ids[1:])})" if len(ids) > 1 else ""
+        lines.append(f"- {ids[0]}: {what[kind].format(words)}{again} — уточнить у заказчика")
+        # turns are not refs: a reply is never rendered_in a section (graph/edges.py)
+    if len(turns) > OPEN_LIMIT:
+        rest = len(turns) - OPEN_LIMIT
+        lines.append(f"- Ещё {rest} реплик заказчика с тем же — см. интервью")
     return "\n".join(lines), refs
 
 

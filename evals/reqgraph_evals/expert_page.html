@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/*TITLE*/</title>
+<meta name="claude:search" content="Пакет документов требований (SRS, ТЗ, модели) и форма проверки специалистом: трассировка, взаимное влияние, полнота, однозначность. Ответы сохраняются в браузере, в конце — файл CSV.">
+<style>
+/* T-607. Works offline: no fonts or scripts from the network, the schemes are inside the page.
+   Tabs: how to check, the documents, the brief and the interview, the form. */
+:root { --bg: #f4f5f7; --paper: #fff; --ink: #1b2430; --muted: #5d6875; --line: #d8dde3;
+  --accent: #1f5f8b; --soft: #e3edf5; --warn: #9a5b12; --warn-soft: #f7ecdc; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #12171d; --paper: #1a222b; --ink: #e4eaf0; --muted: #9aa7b4; --line: #2d3a46;
+    --accent: #7db3da; --soft: #1e3346; --warn: #e0a95e; --warn-soft: #3a2b17; color-scheme: dark; }
+  .doc img { background: #fff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+header { position: sticky; top: 0; z-index: 2; background: var(--paper);
+  border-bottom: 1px solid var(--line); padding: 10px 20px; display: flex; flex-wrap: wrap;
+  gap: 8px 16px; align-items: center; }
+header h1 { font-size: 18px; margin: 0 auto 0 0; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav button { background: transparent; color: var(--ink); border-color: var(--line); }
+nav button[aria-selected=true] { background: var(--soft); border-color: var(--accent); font-weight: 600; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+section.tab { background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+  padding: 16px 24px; }
+section.tab[hidden] { display: none; }
+.doc table { border-collapse: collapse; margin: 8px 0 16px; font-size: 14px; display: block;
+  overflow-x: auto; }
+.doc td, .doc th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+.doc img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+.doc figure { margin: 12px 0; }
+.doc figcaption { color: var(--muted); font-size: 14px; }
+.doc h1 { font-size: 26px; } .doc h2 { font-size: 22px; margin-top: 32px; }
+.doc h3 { font-size: 18px; } .doc h4 { font-size: 16px; }
+.toc { columns: 2; font-size: 14px; margin: 0 0 16px; padding-left: 18px; }
+@media (max-width: 700px) { .toc { columns: 1; } }
+.turn { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--line); }
+.turn.client { border-left-color: var(--accent); }
+.turn b { display: block; font-size: 13px; color: var(--muted); }
+.crit { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.crit h3 { margin: 0 0 4px; font-size: 17px; }
+.crit p.hint { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.crit.missing h3 { color: var(--warn); }
+fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+fieldset label { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset label:has(input:checked) { background: var(--soft); border-color: var(--accent); font-weight: 600; }
+fieldset label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+textarea, input[type=text], input[type=number], select { font: inherit; color: inherit;
+  background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+textarea { width: 100%; min-height: 52px; margin-top: 8px; }
+select option { background: var(--paper); color: var(--ink); }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.meta label { display: flex; flex-direction: column; font-size: 14px; color: var(--muted); gap: 2px; }
+.meta input { color: var(--ink); }
+.remark { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px;
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.remark .wide { grid-column: 1 / -1; }
+.remark label { display: flex; flex-direction: column; font-size: 13px; color: var(--muted); gap: 2px; }
+.remark textarea { margin-top: 0; color: var(--ink); }
+@media (max-width: 700px) { .remark { grid-template-columns: 1fr; } }
+button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--paper); cursor: pointer; }
+button.ghost { background: transparent; color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+#status, #left { color: var(--muted); font-size: 14px; }
+#status.warn, #left.warn { color: var(--warn); }
+.note { background: var(--warn-soft); border-radius: 6px; padding: 8px 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Проверка пакета требований</h1>
+  <nav role="tablist" aria-label="Разделы">
+    <button type="button" role="tab" data-tab="how">Как проверять</button>
+    <button type="button" role="tab" data-tab="src">Бриф и интервью</button>
+    <button type="button" role="tab" data-tab="form">Форма</button>
+  </nav>
+  <span id="status" aria-live="polite"></span>
+</header>
+<main>
+<section class="tab" id="tab-how" role="tabpanel">
+  <h2>Что это и как проверять</h2>
+  <p>Спасибо, что согласились помочь. Это пакет документов, который система <b>reqgraph</b> составила
+  автоматически по интервью с заказчиком: спецификация требований (SRS, по ISO/IEC/IEEE 29148),
+  техническое задание (по ГОСТ 34.602-2020) и модели — схемы процессов, модель данных, сценарии
+  использования и C4 (в приложениях к документам). Заказчика в интервью играла модель по
+  вымышленной карточке; клиника, люди и цифры вымышлены.</p>
+  <p>Нужен ваш взгляд специалиста по требованиям: где документы ошибаются так, что этого не
+  заметит неспециалист. Работа рассчитана на <b>60–90 минут</b>.</p>
+  <ol>
+    <li><b>Бриф и интервью</b> (около 10 минут) — что на самом деле сказал заказчик.</li>
+    <li><b>SRS</b> целиком (около 40 минут). Трассировка — в приложении Д, схемы — в приложении Б.</li>
+    <li><b>ТЗ</b> выборочно (около 10 минут): оно повторяет требования SRS в структуре ГОСТ.</li>
+    <li><b>Форма</b> (10–20 минут): по каждому из 4 пунктов — общая оценка и замечания. Замечания
+    можно записывать сразу по ходу чтения.</li>
+  </ol>
+  <h3>Четыре пункта</h3>
+  <ul id="crit-list"></ul>
+  <p><b>Оценка пункта:</b> 2 — серьёзных замечаний нет; 1 — есть замечания, пакет можно доработать;
+  0 — по этому пункту пакет не годится.<br>
+  <b>Важность замечания:</b> критичное — по документу нельзя работать, пока не исправлено;
+  существенное — исправить до согласования с заказчиком; мелкое — стиль, оформление, опечатка.</p>
+  <p class="note">Ответы сохраняются сами в этом браузере: можно закрыть страницу и продолжить позже
+  (в том же браузере, не в режиме инкогнито). Когда закончите, на вкладке «Форма» нажмите
+  «Скачать файл» и пришлите файл Алексею — почтой или в мессенджер. Если файл не скачивается,
+  нажмите «Копировать» и вставьте текст в письмо. Персональные данные не нужны: вместо имени —
+  псевдоним латиницей. Пожалуйста, не обсуждайте пакет с Алексеем, пока не отправите форму.</p>
+  <p class="note">Если страница открыта по ссылке, а не из файла, браузер может не сохранить
+  ответы после закрытия вкладки. Перед перерывом нажмите на вкладке «Форма» «Копировать» и
+  сохраните текст у себя (или пришлите Алексею как черновик).</p>
+</section>
+<section class="tab doc" id="tab-src" role="tabpanel" hidden>
+  <h2>Бриф</h2>
+  <div id="brief"></div>
+  <h2>Интервью</h2>
+  <p class="hint">Вопросы задавала система, отвечал заказчик (модель по вымышленной карточке).</p>
+  <div id="turns"></div>
+</section>
+<section class="tab" id="tab-form" role="tabpanel" hidden>
+  <h2>Форма</h2>
+  <div class="meta">
+    <label>Псевдоним латиницей (например, expert1)<input type="text" id="m-rater" autocomplete="off"></label>
+    <label>Опыт работы с требованиями, лет<input type="number" id="m-experience" min="0" max="60"></label>
+    <label>Роль (например, системный аналитик)<input type="text" id="m-role" autocomplete="off"></label>
+    <label>Сколько минут ушло<input type="number" id="m-minutes" min="0" max="600"></label>
+  </div>
+  <div id="crits"></div>
+  <h3>Замечания</h3>
+  <p class="hint">Одно замечание — одна проблема. «Где» — id требования (FR-012), раздел (3.4) или
+  схема (PRC-02).</p>
+  <div id="remarks"></div>
+  <button type="button" class="ghost" id="add">+ Добавить замечание</button>
+  <h3>Итог</h3>
+  <p>Годится ли пакет как черновик, с которым аналитик может идти к заказчику?</p>
+  <fieldset id="verdict" aria-label="Итог"></fieldset>
+  <textarea id="verdict-text" aria-label="Пояснение к итогу" placeholder="Пояснение: главное, что мешает или помогает"></textarea>
+  <div class="actions">
+    <button type="button" id="save">Скачать файл</button>
+    <button type="button" class="ghost" id="copy">Копировать</button>
+    <span id="left" aria-live="polite"></span>
+  </div>
+  <div id="copybox" hidden><p>Скопируйте текст ниже и пришлите его Алексею.</p>
+    <textarea rows="8" readonly aria-label="Текст файла"></textarea></div>
+</section>
+</main>
+<script>/*STORE*/</script>
+<script>
+const SPEC = /*SPEC*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;",
+  '"': "&quot;", "'": "&#39;" })[c]);
+
+// documents: one tab each, with a table of contents of the 2nd-level headings
+const nav = document.querySelector("nav"), formTab = nav.querySelector('[data-tab=form]');
+for (const [id, title, body] of SPEC.docs) {
+  const b = Object.assign(document.createElement("button"),
+    { type: "button", textContent: title });
+  b.setAttribute("role", "tab"); b.dataset.tab = id; nav.insertBefore(b, formTab);
+  const s = document.createElement("section");
+  s.className = "tab doc"; s.id = "tab-" + id; s.hidden = true; s.setAttribute("role", "tabpanel");
+  s.innerHTML = body;  // generated by pandoc from reqgraph's own export, not outside text
+  const toc = document.createElement("ul"); toc.className = "toc";
+  s.querySelectorAll("h2").forEach((h, i) => {
+    h.id ||= `${id}-h${i}`;
+    toc.insertAdjacentHTML("beforeend", `<li><a href="#${h.id}">${esc(h.textContent)}</a></li>`);
+  });
+  s.querySelector("h1")?.after(toc);
+  $("tab-form").before(s);
+}
+$("brief").innerHTML = SPEC.brief;
+for (const [id, who, text] of SPEC.turns) {
+  const p = document.createElement("div");
+  p.className = "turn" + (who === "Заказчик" ? " client" : "");
+  const b = document.createElement("b"); b.textContent = `${who} · ${id}`;
+  p.append(b, document.createTextNode(text)); $("turns").append(p);
+}
+function show(tab) {
+  document.querySelectorAll("section.tab").forEach(s => s.hidden = s.id !== "tab-" + tab);
+  nav.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  window.scrollTo(0, 0);
+}
+nav.addEventListener("click", e => { if (e.target.dataset.tab) show(e.target.dataset.tab); });
+show("how");
+
+// answers
+const store = makeStore(SPEC.key, { onRemote: paint, status: $("status") });
+let A = store.data.answers;
+A.meta ??= {}; A.scores ??= {}; A.notes ??= {}; A.remarks ??= []; A.verdict ??= {};
+
+for (const [key, title, hint] of SPEC.criteria)
+  $("crit-list").insertAdjacentHTML("beforeend", `<li><b>${esc(title)}.</b> ${esc(hint)}</li>`);
+
+for (const [key, title, hint] of SPEC.criteria) {
+  const box = document.createElement("div");
+  box.className = "crit"; box.dataset.key = key;
+  box.innerHTML = `<h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p>` +
+    `<fieldset aria-label="${esc(title)}: оценка">` + Object.entries(SPEC.scores).map(([v, t]) =>
+      `<label><input type="radio" name="s-${key}" value="${v}"><span>${v} — ${esc(t)}</span></label>`)
+      .join("") + "</fieldset>" +
+    `<textarea aria-label="${esc(title)}: комментарий" placeholder="Комментарий к пункту (необязательно)"></textarea>`;
+  box.addEventListener("change", e => { if (e.target.type === "radio") { A.scores[key] = e.target.value; keep(); } });
+  box.querySelector("textarea").addEventListener("input", e => { A.notes[key] = e.target.value; keep(); });
+  $("crits").append(box);
+}
+$("verdict").innerHTML = Object.entries(SPEC.verdicts).map(([v, t]) =>
+  `<label><input type="radio" name="verdict" value="${v}"><span>${esc(t)}</span></label>`).join("");
+$("verdict").addEventListener("change", e => { A.verdict.value = e.target.value; keep(); });
+$("verdict-text").addEventListener("input", e => { A.verdict.text = e.target.value; keep(); });
+for (const f of ["rater", "experience", "role", "minutes"])
+  $("m-" + f).addEventListener("input", e => { A.meta[f] = e.target.value; keep(); });
+
+const CRIT_OPTIONS = [...SPEC.criteria.map(([k, t]) => [k, t]), ["other", "Другое"]];
+function remarkBox(r) {
+  const box = document.createElement("div");
+  box.className = "remark";
+  const opt = (pairs, cur) => `<option value="">—</option>` + pairs.map(([v, t]) =>
+    `<option value="${v}"${cur === v ? " selected" : ""}>${esc(t)}</option>`).join("");
+  box.innerHTML =
+    `<label>Пункт<select data-f="criterion">${opt(CRIT_OPTIONS, r.criterion)}</select></label>` +
+    `<label>Важность<select data-f="severity">${opt(Object.entries(SPEC.severity), r.severity)}</select></label>` +
+    `<label>Где<input type="text" data-f="place" autocomplete="off"></label>` +
+    `<label class="wide">Что не так<textarea data-f="text"></textarea></label>` +
+    `<label class="wide">Как исправить (необязательно)<textarea data-f="fix"></textarea></label>` +
+    `<div class="wide"><button type="button" class="ghost" data-del>Удалить замечание</button></div>`;
+  box.querySelector("[data-f=place]").value = r.place || "";
+  box.querySelector("[data-f=text]").value = r.text || "";
+  box.querySelector("[data-f=fix]").value = r.fix || "";
+  box.addEventListener("input", e => { if (e.target.dataset.f) { r[e.target.dataset.f] = e.target.value; keep(); } });
+  box.addEventListener("change", e => { if (e.target.dataset.f) { r[e.target.dataset.f] = e.target.value; keep(); } });
+  box.querySelector("[data-del]").addEventListener("click", () => {
+    if ((r.text || "").trim() && !box.dataset.sure) {
+      box.dataset.sure = "1"; box.querySelector("[data-del]").textContent = "Точно удалить? Нажмите ещё раз"; return;
+    }
+    A.remarks.splice(A.remarks.indexOf(r), 1); box.remove(); keep();
+  });
+  return box;
+}
+$("add").addEventListener("click", () => {
+  const r = {}; A.remarks.push(r); const box = remarkBox(r); $("remarks").append(box);
+  box.querySelector("select").focus(); keep();
+});
+
+function paint() {
+  A = store.data.answers;
+  A.meta ??= {}; A.scores ??= {}; A.notes ??= {}; A.remarks ??= []; A.verdict ??= {};
+  for (const f of ["rater", "experience", "role", "minutes"]) $("m-" + f).value = A.meta[f] || "";
+  document.querySelectorAll(".crit").forEach(box => {
+    const k = box.dataset.key;
+    box.querySelectorAll("input").forEach(i => i.checked = A.scores[k] === i.value);
+    box.querySelector("textarea").value = A.notes[k] || "";
+  });
+  $("verdict").querySelectorAll("input").forEach(i => i.checked = A.verdict.value === i.value);
+  $("verdict-text").value = A.verdict.text || "";
+  $("remarks").replaceChildren(...A.remarks.map(remarkBox));
+  keep(true);
+}
+function missing() {
+  const out = [];
+  if (!(A.meta.rater || "").trim()) out.push("псевдоним");
+  document.querySelectorAll(".crit").forEach(box => {
+    const miss = !A.scores[box.dataset.key]; box.classList.toggle("missing", miss);
+    if (miss) out.push(box.querySelector("h3").textContent);
+  });
+  const bad = A.remarks.filter(r => (r.text || "").trim() && (!r.criterion || !r.severity)).length;
+  if (bad) out.push(`у ${bad} замечаний нет пункта или важности`);
+  if (!A.verdict.value) out.push("итог");
+  return out;
+}
+function keep(quiet) {
+  if (!quiet) store.save();
+  const left = missing();
+  $("left").textContent = left.length ? "Не заполнено: " + left.join(", ") :
+    `Всё заполнено. Замечаний: ${A.remarks.filter(r => (r.text || "").trim()).length}`;
+  $("left").className = left.length ? "warn" : "";
+}
+const cell = v => { v = String(v ?? ""); return /[",\n\r]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; };
+store.csv = () => {
+  const rows = [SPEC.columns];
+  const row = o => SPEC.columns.map(c => o[c] || "");
+  for (const f of ["rater", "experience", "role", "minutes"])
+    rows.push(row({ kind: "meta", criterion: f, text: A.meta[f] }));
+  for (const [key] of SPEC.criteria)
+    rows.push(row({ kind: "score", criterion: key, score: A.scores[key], text: A.notes[key] }));
+  for (const r of A.remarks) if ((r.text || "").trim())
+    rows.push(row({ kind: "remark", criterion: r.criterion, severity: r.severity, place: r.place,
+      text: r.text, fix: r.fix }));
+  rows.push(row({ kind: "summary", score: A.verdict.value, text: A.verdict.text }));
+  return rows.map(r => r.map(cell).join(",")).join("\n") + "\n";
+};
+// a claude.ai frame without the downloads capability (a viewer outside the organization, by a
+// public link) refuses <a download> silently: report it, and the text to copy is shown instead
+const download = store.download;
+store.download = async name =>
+  self.claude && !(await self.claude.use("downloads")) ? false : download(name);
+const fileName = () => `expert-${(A.meta.rater || "").trim().replace(/[^A-Za-z0-9_-]/g, "") || "anon"}.csv`;
+function copyBox() { const b = $("copybox"); b.hidden = false; const t = b.querySelector("textarea");
+  t.value = store.csv(); t.select(); return t; }
+$("save").addEventListener("click", async () => {
+  if (missing().length) keep(true);
+  if (!(await store.download(fileName()))) copyBox();
+});
+$("copy").addEventListener("click", async () => {
+  const t = copyBox();
+  try { await navigator.clipboard.writeText(t.value); $("left").textContent = "Скопировано: вставьте в письмо."; }
+  catch { document.execCommand && document.execCommand("copy"); }
+});
+paint();
+store.connect();
+</script>
+</body>
+</html>

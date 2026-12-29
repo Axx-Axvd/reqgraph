@@ -1,6 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
 scenarios | interview | metrics | matrix | budget | blind | judge-check | label | agreement |
-human | pure | simvalid | page``."""
+human | pure | simvalid | page | expert``."""
 
 import asyncio
 import json
@@ -1593,3 +1593,50 @@ def page_groups_apply_cmd(
 
     done = labelpage.apply_groups(answers, root=root)
     typer.echo(f"записано: типовых {done['typical']}, уникальных {done['unique']}")
+
+
+expert_app = typer.Typer(
+    no_args_is_help=True,
+    help="Экспертная верификация на одном примере (T-607): пакет и форма для специалиста по "
+    "требованиям, сводка его ответов.",
+)
+app.add_typer(expert_app, name="expert")
+EXPERT = REPORTS.parent / "validity" / "expert"
+
+
+@expert_app.command("build")
+def expert_build_cmd(
+    project: Annotated[
+        Path,
+        typer.Argument(help="сохранённый проект прогона: <метод>/<случай>/", file_okay=False),
+    ],
+    case: Annotated[
+        str, typer.Option(help="имя случая для ключа страницы")
+    ] = "M2-dev-01-cooperative-r1",
+    out: Annotated[Path, typer.Option(help="папка пакета")] = EXPERT,
+    offline: Annotated[bool, typer.Option(help="схемы только из кэша Kroki")] = False,
+) -> None:
+    """Собрать page.html (документы, бриф и интервью, форма; работает без сети и по публичной
+    ссылке), README.txt и package.zip для специалиста. Модели не вызываются."""
+    from reqgraph_evals import expert
+
+    if not (project / "reqgraph.yaml").is_file():
+        typer.echo(f"нет проекта: {project}/reqgraph.yaml", err=True)
+        raise typer.Exit(2)
+    for path in expert.build(project, out, case=case, offline=offline):
+        typer.echo(f"записано: {path}")
+
+
+@expert_app.command("summary")
+def expert_summary_cmd(
+    form: Annotated[Path, typer.Argument(help="expert-<псевдоним>.csv со страницы", exists=True)],
+) -> None:
+    """Сводка формы: оценки по 4 пунктам, замечания по важности, итог (Markdown)."""
+    from reqgraph_evals import expert
+
+    try:
+        rows = expert.read_form(form)
+    except expert.FormError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(expert.summary(rows), nl=False)

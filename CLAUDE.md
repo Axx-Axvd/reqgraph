@@ -48,6 +48,7 @@
 - uv run python -m reqgraph_evals.simprobe --out evals/reports/simprobe-<дата>.json   # шаг выбора симулятора на вопросах T-305 (нужна сеть)
 - uv run python -m reqgraph_evals.judgeprobe --reasoning on|low|off --out evals/reports/judgeprobe-<дата>.json   # судья заново на разметке автора, каппа (нужна сеть)
 - uv run reqgraph-evals human card|start|answer|finish|page   # пилот «человек вместо симулятора» (T-306): один ход за вызов, страница evals/human/page.html (evals/README.md)
+- uv run reqgraph-evals expert build <прогоны>/M2/dev-01-cooperative-r1 | expert summary <expert-…csv>   # T-607: пакет и форма для специалиста по требованиям (evals/validity/expert/page.html — файлом без сети или по публичной ссылке), сводка его ответов
 - uv run reqgraph-evals groups [сценарии] [--check]   # разметка «типовое / уникальное» (T-308): t / u / ? / q, ответ сразу в hidden.yaml
 - uv run reqgraph-evals pure sample|show|report|check   # свой подсчёт типовых требований на документах PURE (T-308; нужны pdftotext и soffice, документы — вне репозитория)
 - uv run reqgraph-evals matrix --profile <профиль> --methods M2,M1,B1,B2,B3 [--scenarios dev-01,...] [--characters] [--repeat] [--max-turns] [--it-level 0,1,3] [--max-usd 1] [--resume <progress.jsonl>]   # матрица 09_eval: интервью с симулятором и метрики, results-*.csv со сводкой и графиками; --max-usd — лимит $ на весь запуск; A1-A3 — абляции M2 (нужна сеть, гоняется в облачной сессии; test-сценарии — только в S6; --profile обязателен, решение автора 24.12)

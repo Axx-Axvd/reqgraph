@@ -88,6 +88,51 @@ def test_issues_list_conflicts_and_assumptions() -> None:
     assert empty == ""
 
 
+def _talk(*turns: tuple[str, str]) -> ArtifactGraph:
+    ops = [
+        {"op": "add", "kind": "TURN", "tmp_id": f"t{i}", "fields": {"role": role, "text": text}}
+        for i, (role, text) in enumerate(turns)
+    ]
+    return graph().apply(GraphPatch.model_validate({"ops": ops}), actor="user").graph
+
+
+def test_open_questions_come_from_the_clients_doubts_and_retractions() -> None:
+    """T-607: a reply that takes back what was said, or leaves a question undecided, is listed."""
+    g = _talk(
+        ("agent", "Какие сроки у проекта? Есть ли дата запуска?"),
+        ("client", "Мы об этом пока не думали."),
+        ("agent", "Напоминания идут через SMS-шлюз?"),
+        ("client", "Я не знаю, что такое SMS-шлюз, наверное, вы перепутали. Нам нужно просто."),
+        ("agent", "А про SMS-шлюз?"),
+        ("client", "Я не знаю, что такое SMS-шлюз, наверное, вы перепутали. Нам нужно просто."),
+        ("client", "Да, всё верно, двадцать процентов."),
+    )
+    body, refs = text("SEC-SRS-C", g)
+    lines = body.splitlines()
+    assert len(lines) == 2  # the repeated retraction goes once, the plain answer not at all
+    assert "не подтверждает сказанное раньше: «Я не знаю, что такое SMS-шлюз" in lines[0]
+    assert "Нам нужно просто" not in lines[0]  # only the first sentence of the reply
+    assert "не решил или не знает ответа на вопрос «Какие сроки у проекта?»" in lines[1]
+    assert refs == []  # a reply is never rendered_in a section
+
+
+def test_sections_with_open_turns_still_apply_to_the_graph() -> None:
+    from reqgraph.agents.standards import build_sections
+
+    g = _talk(("agent", "Какие сроки?"), ("client", "Мы пока не думали."))
+    g.apply(build_sections(g, None), actor="agent")  # no rendered_in edge from a turn
+
+
+def test_no_security_requirement_is_an_open_question() -> None:
+    """T-607: garage61 names one, so its list stays empty; without it the gap is listed."""
+    g = graph()
+    nfr = [n.id for n in g.nodes_of("NFR") if getattr(n, "iso25010", None) == "security"]
+    ops = [{"op": "remove", "id": i, "reason": "тест"} for i in nfr]
+    g = g.apply(GraphPatch.model_validate({"ops": ops}), actor="user").graph
+    body, refs = text("SEC-SRS-C", g)
+    assert body.startswith("- Требования к защищённости не названы") and refs == []
+
+
 def test_models_list_entities_with_fields_and_processes() -> None:
     _body, refs = text("SEC-SRS-B")
     assert "ENT-01" in refs and "PRC-01" in refs
