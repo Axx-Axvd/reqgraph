@@ -1,6 +1,7 @@
 """T-605: the S6 report — confirmatory family by the plan, verdicts, dev mark, tables, charts."""
 
 import csv
+import dataclasses
 import json
 from pathlib import Path
 
@@ -97,6 +98,21 @@ def test_verdicts_on_test_scenarios_confirm_reverse_or_do_not_detect(tmp_path: P
     assert by["H2a"] == by["H3"] == "не обнаружено"
     reverse = report.build([_write(tmp_path, "test", gap=-0.2)])
     assert reverse["confirmatory"][0]["verdict"] == "обратный эффект"
+
+
+def test_the_direction_is_the_hodges_lehmann_sign_not_the_mean() -> None:
+    # 11 scenarios a bit worse, one far better: the mean is positive, HL negative
+    c = stats.compare(
+        [
+            {"method": m, "scenario": f"s{i}", "recall": str(v)}
+            for i in range(12)
+            for m, v in (("a", 0.9 if i == 0 else 0.48), ("b", 0.1 if i == 0 else 0.5))
+        ],
+        [("H", "recall", "a", "b")],
+    )[0]
+    assert c.mean_diff > 0 > c.hodges_lehmann
+    forced = dataclasses.replace(c, p_holm=0.01)
+    assert report.verdict(forced, dev=False) == "обратный эффект"
 
 
 def test_a_matrix_with_any_dev_scenario_gives_no_verdicts_and_says_so(tmp_path: Path) -> None:

@@ -63,12 +63,14 @@ def is_dev(rows: Sequence[Mapping[str, str]]) -> bool:
 
 def verdict(c: stats.Comparison, *, dev: bool, alpha: float = ALPHA) -> Verdict:
     """Two-sided test (author, 24.12): significant with a > b confirms, with a < b is the
-    opposite effect; otherwise the effect is «not detected», which is not «equal» (plan, 5)."""
+    opposite effect; otherwise the effect is «not detected», which is not «equal» (plan, 5). The
+    direction is the sign of the Hodges-Lehmann estimate, the one that goes with the rank test
+    (author, 29.12): one odd scenario can turn the mean but hardly moves it."""
     if dev:
         return "dev"
-    if c.p_holm < alpha and c.mean_diff > 0:
+    if c.p_holm < alpha and c.hodges_lehmann > 0:
         return "подтверждена"
-    if c.p_holm < alpha and c.mean_diff < 0:
+    if c.p_holm < alpha and c.hodges_lehmann < 0:
         return "обратный эффект"
     return "не обнаружено"
 
