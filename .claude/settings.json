@@ -1,5 +1,12 @@
 {
   "permissions": {
-    "deny": []
+    "deny": [
+      "Read(./evals/scenarios/test-*/**)",
+      "Edit(./evals/scenarios/test-*/**)",
+      "Write(./evals/scenarios/test-*/**)",
+      "Bash(cat evals/scenarios/test-*)",
+      "Bash(cat ./evals/scenarios/test-*)",
+      "Bash(*scenarios/test-*)"
+    ]
   }
 }
