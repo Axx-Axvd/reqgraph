@@ -1273,6 +1273,7 @@ def stats_report_cmd(
         results,
         judge=json.loads(judge.read_text(encoding="utf-8")) if judge else None,
         correction=extra,
+        inputs={k: v.as_posix() for k, v in (("judge", judge), ("correction", correction)) if v},
     )
     report.write(data, name=name, out=REPORTS, web=web)
     typer.echo(report.markdown(data, name=name))

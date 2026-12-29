@@ -4,7 +4,7 @@
 
 Источник: `results-2026-12-24-polza-dev-shared.csv`. Прогонов в анализе: 45, сценариев: 3. Пакет: 0.1.0; судья: polza/qwen/qwen3.8-27b.
 
-Воспроизвести: `uv run reqgraph-evals stats report evals/reports/results-2026-12-24-polza-dev-shared.csv --name 2026-12-24-polza-dev-shared` (без сети).
+Воспроизвести: `uv run reqgraph-evals stats report evals/reports/results-2026-12-24-polza-dev-shared.csv --name 2026-12-24-polza-dev-shared --judge evals/reports/judge-validity-2026-12-27-full-claude.json --correction evals/reports/correction-2026-12-24-polza-dev-shared.csv` (без сети).
 
 ## Подтверждающие сравнения
 

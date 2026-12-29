@@ -11,6 +11,7 @@ A matrix of dev scenarios is a check of the tool, not a result: the verdict of e
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 from collections import defaultdict
@@ -50,6 +51,8 @@ DESCRIPTIVE = {
     "cost_usd": "$ за прогон",
     "minutes": "минут",
 }
+LOWER_BETTER = {"orphan_rate", "ambiguity"}
+NOT_ZEROED = LOWER_BETTER | {"turns", "cost_usd", "minutes"}
 Verdict = Literal["dev", "подтверждена", "обратный эффект", "не обнаружено"]
 
 
@@ -90,21 +93,33 @@ def _comparisons(
     if not plan:
         return []
     says = {h: s for h, _, _, _, s in PLAN}
+    tested = stats.compare(rows, plan)
+    # Holm runs over the whole family of the plan: a row the files cannot test counts as p = 1,
+    # so a missing method never makes the correction milder than the plan's (section 2)
+    family = {h: 1.0 for h, *_ in PLAN} | {c.hypothesis: c.p for c in tested}
+    adjusted = stats.holm(family)
     out = []
-    for c in stats.compare(rows, plan):
+    for c in tested:
+        c = dataclasses.replace(c, p_holm=adjusted[c.hypothesis])
         item = {k: (_clean(v) if isinstance(v, float) else v) for k, v in vars(c).items()}
         out.append({**item, "says": says[c.hypothesis], "verdict": verdict(c, dev=dev)})
     return out
 
 
 def _mean(values: Sequence[float]) -> float | None:
-    return round(float(np.mean(values)), 6) if values else None
+    """Mean of the values that are numbers; NaN would break the JSON of the page."""
+    clean = [v for v in values if not math.isnan(v)]
+    return round(float(np.mean(clean)), 6) if clean else None
 
 
 def _value(r: Mapping[str, str], metric: str) -> float | None:
-    """The metric of one run; a failed run counts as 0 for scores, but not for turns and cost."""
-    if r.get(stats.FAILED) and metric not in ("turns", "cost_usd", "minutes"):
+    """The metric of one run. A failed run counts as 0 where more is better (plan, section 4); where
+    less is better (orphans, ambiguity) a 0 would flatter it, and for turns and cost it is not a
+    score, so there the run's own value stays, or none if it has none."""
+    if r.get(stats.FAILED) and metric not in NOT_ZEROED:
         return 0.0
+    if r.get(stats.FAILED) and metric in LOWER_BETTER:
+        return None
     text = r.get(metric, "")
     return float(text) if text not in ("", None) else None
 
@@ -196,8 +211,10 @@ def build(
     *,
     judge: Mapping[str, Any] | None = None,
     correction: Sequence[Mapping[str, str]] | None = None,
+    inputs: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """The whole report of one matrix as a JSON-ready dict (`VERSION`)."""
+    """The whole report of one matrix as a JSON-ready dict (`VERSION`); `inputs` — the paths of
+    the judge and correction files, for the line that rebuilds the report."""
     main = stats.select(paths)
     rows = main.rows
     dev = is_dev(rows)
@@ -209,6 +226,7 @@ def build(
         "version": VERSION,
         "dev": dev,
         "sources": [p.name for p in paths],
+        "inputs": dict(inputs or {}),
         "scenarios": len({r["scenario"] for r in rows}),
         "runs": len(rows),
         "package_version": sorted({r.get("package_version", "") for r in rows} - {""}),
@@ -272,7 +290,9 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
         f"{', '.join(report['package_version']) or '—'}; судья: {report['judge_model'] or '—'}.",
         "",
         f"Воспроизвести: `uv run reqgraph-evals stats report "
-        f"{' '.join('evals/reports/' + s for s in report['sources'])} --name {name}` (без сети).",
+        f"{' '.join('evals/reports/' + s for s in report['sources'])} --name {name}"
+        + "".join(f" --{k} {v}" for k, v in report.get("inputs", {}).items())
+        + "` (без сети).",
         "",
         "## Подтверждающие сравнения",
         "",
@@ -407,7 +427,8 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
 def recall_chart(report: Mapping[str, Any]) -> str:
     from reqgraph_evals.metrics.budget import line_svg
 
-    series = {m: [v or 0.0 for v in s] for m, s in report["recall_by_k"].items()}
+    # line_svg draws every k: a missing value would read as a real 0, so such a method is left out
+    series = {m: s for m, s in report["recall_by_k"].items() if all(v is not None for v in s)}
     title = "recall после k вопросов" + (" — dev, не вывод" if report["dev"] else "")
     return line_svg(series, report["ks"], title=title)
 

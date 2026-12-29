@@ -23,6 +23,7 @@ FIELDS = [
     "validity",
     "soundness",
     "trace_coverage",
+    "orphan_rate",
     "turns",
     "cost_usd",
     "error",
@@ -58,6 +59,7 @@ def _write(path: Path, prefix: str, scenarios: int = 12, gap: float = 0.2) -> Pa
                     "validity": "1.0",
                     "soundness": "1.0",
                     "trace_coverage": "1.0",
+                    "orphan_rate": "0.1",
                     "turns": "12",
                     "cost_usd": "0.01",
                     "error": "",
@@ -120,6 +122,7 @@ def test_a_failed_run_counts_zero_for_scores_and_is_dropped_in_the_sensitivity_c
     m2 = next(m for m in out["methods"] if m["method"] == "M2")
     assert m2["recall"] == pytest.approx((0.7 * 11 + sum(range(2, 13)) / 1000) / 12)
     assert m2["turns"] == 12.0  # turns are not a score: not zeroed
+    assert m2["orphan_rate"] == pytest.approx(0.1)  # less is better: the failed run is left out
     drop = {c["hypothesis"]: c for c in out["sensitivity"]["failed_dropped"]}
     assert drop["H1a"]["scenarios"] == 11
 
@@ -133,6 +136,8 @@ def test_rows_without_both_methods_are_left_out_and_named(tmp_path: Path) -> Non
         w.writerows(rows)
     out = report.build([path])
     assert [c["hypothesis"] for c in out["confirmatory"]] == ["H1a", "H1b"]
+    # Holm still over the 5 rows of the plan: the untested ones count as p = 1
+    assert out["confirmatory"][0]["p_holm"] == pytest.approx(5 * 2 / 4096, rel=1e-4)
     assert "Не проверены — нет обоих методов в файлах: H2a, H2b, H3" in report.markdown(
         out, name="x"
     )
@@ -167,20 +172,12 @@ def test_the_page_data_matches_the_committed_dev_report() -> None:
     """apps/web/src/data/eval.json is the dev report of 24.12, rebuilt by the same code."""
     root = Path(__file__).resolve().parents[2]
     committed = json.loads((root / "apps/web/src/data/eval.json").read_text(encoding="utf-8"))
+    inputs = committed["inputs"]
     rebuilt = report.build(
         [root / "evals/reports" / s for s in committed["sources"]],
-        judge=json.loads(
-            (root / "evals/reports/judge-validity-2026-12-27-full-claude.json").read_text(
-                encoding="utf-8"
-            )
-        ),
-        correction=list(
-            csv.DictReader(
-                (root / "evals/reports/correction-2026-12-24-polza-dev-shared.csv").open(
-                    encoding="utf-8"
-                )
-            )
-        ),
+        judge=json.loads((root / inputs["judge"]).read_text(encoding="utf-8")),
+        correction=list(csv.DictReader((root / inputs["correction"]).open(encoding="utf-8"))),
+        inputs=inputs,
     )
     assert {**rebuilt, "name": committed["name"]} == committed
 

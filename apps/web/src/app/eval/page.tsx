@@ -73,8 +73,8 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="border-b border-line px-3 py-2 text-left font-medium whitespace-nowrap text-muted">
+            {head.map((h, i) => (
+              <th key={i} scope="col" className="border-b border-line px-3 py-2 text-left font-medium whitespace-nowrap text-muted">
                 {h}
               </th>
             ))}
@@ -113,7 +113,7 @@ export default function EvalPage() {
           <h1 id="eval-title" className="m-0">Результаты эксперимента</h1>
           <p className="m-0 max-w-[720px] text-muted">
             Пять способов собрать требования сравниваются на одних и тех же сценариях с симулятором заказчика. Гипотезы, метрики и
-            тест записаны в плане анализа до запуска; здесь — то, что из него получилось.
+            тест для финальной матрицы записываются в плане анализа до её запуска; здесь — то, что из него получилось.
           </p>
           {r.dev && (
             <div role="note" className="flex max-w-[860px] flex-col gap-1 rounded-panel border border-amber bg-amber-fill p-4">
@@ -163,8 +163,15 @@ export default function EvalPage() {
             <h2 id="c-title" className="m-0">recall с поправкой на ошибку судьи</h2>
             <Table
               caption="recall с поправкой Рогана — Гладена"
-              head={["Гипотеза", "без поправки", "с общей поправкой", "95% интервал"]}
-              rows={r.correction.map((c) => [c.hypothesis, points(c.raw_diff), points(c.diff), `${points(c.ci_low)}; ${points(c.ci_high)}`])}
+              head={["Гипотеза", "без поправки", "с общей поправкой", "95% интервал", "с поправкой по методам", "95% интервал"]}
+              rows={r.correction.map((c) => [
+                c.hypothesis,
+                points(c.raw_diff),
+                points(c.diff),
+                `${points(c.ci_low)}; ${points(c.ci_high)}`,
+                points(c.by_method_diff),
+                `${points(c.by_method_low)}; ${points(c.by_method_high)}`,
+              ])}
             />
           </section>
         )}
@@ -195,7 +202,10 @@ export default function EvalPage() {
                 её ошибку.
               </li>
             )}
-            <li>Все выводы — на симуляторе заказчика; перенос на живых заказчиков — в ограничениях работы.</li>
+            <li>
+              Все выводы — на симуляторе заказчика; перенос на живых заказчиков — в ограничениях работы. Сессий с людьми не было, разрыв
+              симулятора с человеком известен только по пилоту на одном сценарии.
+            </li>
             <li>
               H2 и H3 мерятся проверками, которые цикл ремонта сам исправляет, поэтому выигрыш M1 почти предопределён. Внешняя
               оценка — проверка пакета документов специалистом по требованиям.

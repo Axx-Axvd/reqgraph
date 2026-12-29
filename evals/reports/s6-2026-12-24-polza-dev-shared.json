@@ -4,6 +4,10 @@
   "sources": [
     "results-2026-12-24-polza-dev-shared.csv"
   ],
+  "inputs": {
+    "judge": "evals/reports/judge-validity-2026-12-27-full-claude.json",
+    "correction": "evals/reports/correction-2026-12-24-polza-dev-shared.csv"
+  },
   "scenarios": 3,
   "runs": 45,
   "package_version": [

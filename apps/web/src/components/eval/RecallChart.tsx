@@ -17,7 +17,7 @@ export function RecallChart({ ks, series }: { ks: number[]; series: Record<strin
   const y = (v: number) => T + (1 - v) * (H - T - B);
   // names at the line ends, pushed apart so they never overlap
   const ends = shown
-    .map(([m, s]) => ({ m, v: y(s[s.length - 1] ?? 0) }))
+    .map(([m, s]) => ({ m, v: y([...s].reverse().find((v) => v !== null) ?? 0) }))
     .sort((a, b) => a.v - b.v);
   for (let i = 1; i < ends.length; i++) ends[i].v = Math.max(ends[i].v, ends[i - 1].v + 14);
   return (
@@ -34,11 +34,12 @@ export function RecallChart({ ks, series }: { ks: number[]; series: Record<strin
       ))}
       <text x={(L + W - R) / 2} y={H - 4} textAnchor="middle" fill="var(--muted)">число вопросов</text>
       {shown.map(([m, s]) => {
-        const pts = ks.map((k, i) => [x(k), y(s[i] ?? 0)] as const);
+        // a missing value is a gap, not a zero
+        const pts = ks.flatMap((k, i) => (s[i] === null ? [] : [[x(k), y(s[i] as number), i] as const]));
         return (
           <g key={m}>
             <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke={SERIES[m]} strokeWidth={2} strokeDasharray={DASH[m] || undefined} />
-            {pts.map(([px, py], i) => (
+            {pts.map(([px, py, i]) => (
               <circle key={ks[i]} cx={px} cy={py} r={4} fill={SERIES[m]} stroke="var(--surface)" strokeWidth={2}>
                 <title>{`${m}, ${ks[i]} вопросов: ${share(s[i])}`}</title>
               </circle>
