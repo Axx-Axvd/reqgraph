@@ -45,7 +45,7 @@ test.describe("quality", () => {
       test.skip(info.project.name !== "desktop", "the widths are set here");
       await page.setViewportSize({ width, height: 900 });
       const talk = await interview(page);
-      for (const path of ["/", "/login", "/projects", P, talk, `${P}/graph`, `${P}/graph?view=dev`, `${P}/report`, `${P}/exports`, `${P}/processes/PRC-01`, "/no-such-page"]) {
+      for (const path of ["/", "/login", "/eval", "/projects", P, talk, `${P}/graph`, `${P}/graph?view=dev`, `${P}/report`, `${P}/exports`, `${P}/processes/PRC-01`, "/no-such-page"]) {
         await settle(page, path);
         await expectNoHorizontalScroll(page, `${width}px ${path}`);
       }
@@ -56,7 +56,7 @@ test.describe("quality", () => {
     test(`axe finds no A or AA violations in the ${theme} theme`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem("sg-theme", t), theme);
       const talk = await interview(page);
-      for (const path of ["/", "/login", "/projects", P, talk, `${P}/graph`, `${P}/graph?view=dev`, `${P}/report`, `${P}/exports`, `${P}/processes/PRC-01`, "/no-such-page"]) {
+      for (const path of ["/", "/login", "/eval", "/projects", P, talk, `${P}/graph`, `${P}/graph?view=dev`, `${P}/report`, `${P}/exports`, `${P}/processes/PRC-01`, "/no-such-page"]) {
         await settle(page, path);
         const { violations } = await new AxeBuilder({ page })
           .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])

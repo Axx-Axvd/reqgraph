@@ -15,6 +15,7 @@ export function SiteHeader({ signIn = true }: { signIn?: boolean }) {
       </Link>
       <nav aria-label="Разделы" className="flex gap-5 max-sm:hidden">
         <Link href="/#how" className="text-muted no-underline hover:text-fg">Как это работает</Link>
+        <Link href="/eval" className="text-muted no-underline hover:text-fg">Результаты</Link>
         <a href={REPO_URL} className="text-muted no-underline hover:text-fg">GitHub</a>
       </nav>
       <div className="ml-auto flex items-center gap-2">

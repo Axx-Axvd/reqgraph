@@ -34,7 +34,15 @@ test.describe("landing", () => {
     await expect(dialog).toBeHidden();
   });
 
-  for (const path of ["/", "/login"]) {
+  test("the results page marks dev data and shows the hypotheses of the plan", async ({ page }) => {
+    await page.goto("/eval");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Результаты эксперимента");
+    await expect(page.getByRole("note")).toContainText("Это dev-данные, а не результат");
+    for (const h of ["H1a", "H1b", "H2a", "H2b", "H3"]) await expect(page.getByRole("heading", { name: h, exact: true })).toBeVisible();
+    await expect(page.getByText("dev — не вывод")).toHaveCount(5);
+  });
+
+  for (const path of ["/", "/login", "/eval"]) {
     test(`${path} has no horizontal scroll at 320 px`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(path);
