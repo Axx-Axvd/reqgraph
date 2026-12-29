@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: results.csv records how matching picked the judge's candidates (`match_top_k`, `match_floor`), and the matrix summary warns which methods have failed runs left out of the means
 - evals: `grounded` and `assumptions` in results.csv and the method summary — the share of requirements (assumptions left out) derived from a client turn or the brief, counted by code; `reqgraph-evals grounded <results>` counts it from the projects of a saved matrix (T-611)
 - SRS appendix C (open issues) also lists the client's replies that take back what was said or leave a question undecided, and a missing security requirement (T-607)
 - evals: `reqgraph-evals expert build | summary` — the package for the requirements specialist (SRS, TZ, schemes, brief and interview) and the form of 4 points on one page that works offline and by a public link (T-607)
