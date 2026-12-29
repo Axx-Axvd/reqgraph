@@ -224,5 +224,6 @@ def test_grounded_and_its_ratios_join_old_runs_and_pool_over_a_method() -> None:
     assert m2["assumption_share"] == pytest.approx(2 / 40)
     assert m2["brief_share"] == pytest.approx(10 / 38)
     assert m2["per_matched"] == pytest.approx(4.0)
+    assert m2["grounded"] == 1.0  # a failed run has no graph: left out, not 0
     kept = report.with_grounded([{"run": "a", "grounded": "0.5"}], grounded)
     assert kept[0]["grounded"] == "0.5"  # results.csv wins over the side file

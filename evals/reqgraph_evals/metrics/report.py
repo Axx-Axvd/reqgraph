@@ -57,7 +57,9 @@ DESCRIPTIVE = {
 }
 LOWER_BETTER = {"orphan_rate", "ambiguity"}
 DERIVED = {"assumption_share", "brief_share", "per_matched"}  # not scores: a failed run has none
-NOT_ZEROED = LOWER_BETTER | DERIVED | {"turns", "cost_usd", "minutes"}
+# T-611: an integrity check, not a score — a failed run has no graph to check, so none
+NO_SCORE = DERIVED | {"grounded"}
+NOT_ZEROED = LOWER_BETTER | NO_SCORE | {"turns", "cost_usd", "minutes"}
 Verdict = Literal["dev", "подтверждена", "обратный эффект", "не обнаружено"]
 
 
@@ -125,7 +127,7 @@ def _value(r: Mapping[str, str], metric: str) -> float | None:
     score, so there the run's own value stays, or none if it has none."""
     if r.get(stats.FAILED) and metric not in NOT_ZEROED:
         return 0.0
-    if r.get(stats.FAILED) and metric in LOWER_BETTER | DERIVED:
+    if r.get(stats.FAILED) and metric in LOWER_BETTER | NO_SCORE:
         return None
     if metric in DERIVED:
         return _derived(r, metric)
