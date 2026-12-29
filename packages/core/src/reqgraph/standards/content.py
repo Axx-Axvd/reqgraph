@@ -121,7 +121,7 @@ EXCERPT = 120  # characters of the client's words shown next to the turn id
 
 
 @cache
-def _open_patterns() -> dict[str, re.Pattern[str]]:
+def open_patterns() -> dict[str, re.Pattern[str]]:
     """standards/open_questions.yaml: what in a client's reply makes it an open question."""
     data = yaml.safe_load(
         files("reqgraph.standards").joinpath("open_questions.yaml").read_text(encoding="utf-8")
@@ -137,7 +137,7 @@ def _excerpt(text: str) -> str:
 def open_turns(graph: ArtifactGraph) -> list[tuple[str, list[str], str]]:
     """Client replies the analyst has to clarify (T-607): the client takes back what was said
     before (`retract`) or has not decided yet (`gap`). Same words in several turns go once."""
-    patterns = _open_patterns()
+    patterns = open_patterns()
     found: dict[tuple[str, str], list[str]] = {}
     question = ""
     for node in sorted(graph.nodes_of("TURN"), key=lambda n: n.id):

@@ -105,8 +105,17 @@ function Table({ caption, head, rows }: { caption: string; head: string[]; rows:
   );
 }
 
+const EXPERT_POINTS: Record<string, string> = { trace: "трассировка", impact: "взаимное влияние", complete: "полнота", clear: "однозначность" };
+const EXPERT_VERDICT: Record<string, string> = { yes: "да", rework: "после доработки", no: "нет" };
+const ORDER = ["M2", "M1", "B1", "B2", "B3", "A1", "A2", "A3"];
+
+function orderOf<T>(byMethod: Record<string, T>): [string, T][] {
+  return Object.entries(byMethod).sort(([a], [b]) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
+}
+
 export default function EvalPage() {
   const r = REPORT;
+  const ctx = r.context;
   const columns = COLUMNS.filter(([key]) => r.methods.some((m) => m[key] !== undefined && m[key] !== null));
   return (
     <>
@@ -206,12 +215,45 @@ export default function EvalPage() {
               </li>
             )}
             <li>
-              Все выводы — на симуляторе заказчика; перенос на живых заказчиков — в ограничениях работы. Сессий с людьми не было, разрыв
-              симулятора с человеком известен только по пилоту на одном сценарии.
+              Все выводы — на симуляторе заказчика; перенос на живых заказчиков — в ограничениях работы. Сессий с людьми не было.
+              {ctx?.pilot && (
+                <>
+                  {" "}
+                  В пробном интервью на одном сценарии (другие модели, до основного эксперимента) полностью найдено{" "}
+                  {share(ctx.pilot.human_recall)} скрытых требований, когда отвечал живой человек, и {share(ctx.pilot.sim_recall)} с
+                  симулятором; хотя бы частично — {share(ctx.pilot.human_partial)} и {share(ctx.pilot.sim_partial)}. Разрыв большой, а
+                  насколько он типичен, по одному случаю сказать нельзя.
+                </>
+              )}
             </li>
+            {ctx?.shared && Object.keys(ctx.shared).length > 0 && (
+              <li>
+                Один найденный пункт иногда засчитывается сразу нескольким эталонным требованиям, поэтому recall метода может быть
+                завышен.
+                Доля таких совпадений: {orderOf(ctx.shared).map(([m, v]) => `${m} ${share(v.share)}`).join(", ")}.
+              </li>
+            )}
+            {ctx?.retracts && Object.keys(ctx.retracts).length > 0 && (
+              <li>
+                Симулятор иногда отрицает то, что сам сказал раньше (поиск по списку выражений, а не по смыслу). Прогонов с такой
+                репликой:{" "}
+                {orderOf(ctx.retracts).map(([m, v]) => `${m} ${v.with_retract} из ${v.runs}`).join(", ")}.
+              </li>
+            )}
             <li>
               H2 и H3 мерятся проверками, которые цикл ремонта сам исправляет, поэтому выигрыш M1 почти предопределён. Внешняя
-              оценка — проверка пакета документов специалистом по требованиям.
+              оценка — проверка пакета документов специалистом по требованиям
+              {ctx?.expert ? (
+                <>
+                  {" "}
+                  на одном примере из того же dev-прогона, один специалист: по каждому из четырёх пунктов ({Object.entries(ctx.expert.scores)
+                    .map(([k, v]) => `${EXPERT_POINTS[k] ?? k} ${v} из 2`)
+                    .join(", ")}), замечаний критичных {ctx.expert.remarks.critical}, существенных {ctx.expert.remarks.major}, мелких{" "}
+                  {ctx.expert.remarks.minor}; итог — «{EXPERT_VERDICT[ctx.expert.verdict] ?? ctx.expert.verdict}».
+                </>
+              ) : (
+                "."
+              )}
             </li>
           </ul>
           <p className="m-0 text-sm text-dim">

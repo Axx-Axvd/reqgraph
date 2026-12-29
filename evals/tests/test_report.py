@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from reqgraph_evals.metrics import report, stats
+from reqgraph_evals.metrics import context, report, stats
 
 FIELDS = [
     "run",
@@ -195,8 +195,16 @@ def test_the_page_data_matches_the_committed_dev_report() -> None:
         correction=list(csv.DictReader((root / inputs["correction"]).open(encoding="utf-8"))),
         inputs=inputs,
         grounded=list(csv.DictReader((root / inputs["grounded"]).open(encoding="utf-8"))),
+        context={
+            "shared": context.shared_summary(root / inputs["budget"]),
+            "retracts": context.retract_summary(root / inputs["retracts"]),
+            "pilot": context.pilot(*(root / p for p in inputs["pilot"])),
+            "expert": context.expert_summary(root / inputs["expert"]),
+        },
     )
     assert {**rebuilt, "name": committed["name"]} == committed
+    md = root / f"evals/reports/s6-{committed['name']}.md"
+    assert md.read_text(encoding="utf-8") == report.markdown(rebuilt, name=committed["name"])
 
 
 def test_stats_select_is_the_one_rule(tmp_path: Path) -> None:

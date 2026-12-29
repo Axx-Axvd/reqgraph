@@ -121,6 +121,18 @@ class Recall:
         return len(self.matched_all) / total if total else 0.0
 
 
+def shared_matches(matched: Mapping[str, str]) -> int:
+    """Analysis plan, 4a: of the hidden requirements matched in full, how many share a found
+    node with another one (`matched` — hidden id -> "found id, found id"). Counted when the run
+    is scored, so the final matrix needs no second look at the sealed references."""
+    ids = {h: {x.strip() for x in found.split(",") if x.strip()} for h, found in matched.items()}
+    uses: dict[str, int] = {}
+    for found in ids.values():
+        for x in found:
+            uses[x] = uses.get(x, 0) + 1
+    return sum(any(uses[x] > 1 for x in found) for found in ids.values())
+
+
 def by_group(hidden: Sequence[HiddenRequirement], matched: Mapping[str, str]) -> dict[str, float]:
     """T-308: recall of typical and unique hidden requirements outside the brief, apart.
     Empty when the reference is not labelled (a test one before the author's labels)."""
