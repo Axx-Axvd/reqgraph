@@ -22,6 +22,7 @@ from typing import Any, Literal
 import numpy as np
 
 from reqgraph_evals.metrics import stats
+from reqgraph_evals.metrics.context import shared_from_results
 
 VERSION = 1  # the format of the JSON file the /eval page reads; a change of fields = a new version
 ALPHA = 0.05  # the family's level (plan, section 2)
@@ -339,7 +340,15 @@ def build(
         "it_levels": by_it_level(rows),
         "ablations": ablations(rows),
         "judge": judge_context(judge) if judge else None,
-        "context": {k: (context or {}).get(k) for k in ("shared", "retracts", "pilot", "expert")},
+        "context": {
+            **{k: (context or {}).get(k) for k in ("shared", "retracts", "pilot", "expert")},
+            # plan 4a from results.csv itself when the harness wrote it (the final matrix);
+            # budget-*.csv only for runs scored before the column existed
+            **({"shared": by_results} if (by_results := shared_from_results(rows)) else {}),
+            "shared_source": "results"
+            if by_results
+            else ("budget" if (context or {}).get("shared") else None),
+        },
     }
 
 
@@ -545,6 +554,11 @@ def _context_lines(ctx: Mapping[str, Any], inputs: Mapping[str, Any] | None = No
             "- Все выводы — «на симуляторе заказчика»; файлы пилота T-306 не переданы (`--pilot`)."
         )
     shared = ctx.get("shared")
+    where = (
+        "колонка `matched_shared` результатов"
+        if ctx.get("shared_source") == "results"
+        else "по `budget-*.csv`"
+    )
     if shared:
         per = "; ".join(
             f"{m} {shared[m]['shared']} из {shared[m]['matched']} ({_pct(shared[m]['share'])})"
@@ -552,7 +566,7 @@ def _context_lines(ctx: Mapping[str, Any], inputs: Mapping[str, Any] | None = No
         )
         lines.append(
             "- Найденный узел засчитан нескольким эталонам (раздел 4а, совпадения «полностью» "
-            f"вне брифа): {per}. recall такого метода может быть завышен."
+            f"вне брифа; {where}): {per}. recall такого метода может быть завышен."
         )
     elif "budget" in inputs:
         lines.append(

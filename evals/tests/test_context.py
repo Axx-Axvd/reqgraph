@@ -1,5 +1,6 @@
 """T-605: what the S6 report puts next to its conclusions, from saved files only."""
 
+import csv
 import json
 from pathlib import Path
 
@@ -98,3 +99,50 @@ def test_pilot_files_of_different_cases_are_refused(tmp_path: Path) -> None:
     sim.write_text(head + "b,dev-02,cooperative,0.8,0.9,13,\n", encoding="utf-8")
     with pytest.raises(ValueError, match="разные случаи"):
         context.pilot(human, sim)
+
+
+def test_shared_matches_counts_references_whose_found_node_serves_another() -> None:
+    from reqgraph_evals.metrics.recall import shared_matches
+
+    assert shared_matches({}) == 0
+    assert shared_matches({"H-1": "FR-001", "H-2": "FR-002"}) == 0
+    assert shared_matches({"H-1": "FR-001, FR-003", "H-2": "FR-003", "H-3": "FR-004"}) == 2
+
+
+def test_the_column_written_at_scoring_gives_the_budget_numbers_on_dev() -> None:
+    """The harness counts 4a from `Recall.matched` when it scores a run; rebuilt from the saved
+    judge pairs of the dev run of 24.12 the same count gives budget-*.csv exactly."""
+    from reqgraph_evals import scenario as scenario_files
+    from reqgraph_evals.metrics.recall import shared_matches
+
+    results = list(csv.DictReader((REPORTS / "results-2026-12-24-polza-dev-shared.csv").open()))
+    pairs = list(
+        csv.DictReader((REPORTS / "labels/pairs-results-2026-12-24-polza-dev-shared.csv").open())
+    )
+    in_brief = {
+        s: {h.id for h in scenario_files.load_scenario(s).hidden.requirements if h.in_brief}
+        for s in {r["scenario"] for r in results}
+    }
+    scenario_of = {r["run"]: r["scenario"] for r in results}
+    matched: dict[str, dict[str, set[str]]] = {r["run"]: {} for r in results}
+    for p in pairs:
+        full = p["judge"] == "True" and p["level"] == "full"
+        if full and p["hidden_id"] not in in_brief[scenario_of[p["run"]]]:
+            matched[p["run"]].setdefault(p["hidden_id"], set()).add(p["found_id"])
+    rows = [
+        {
+            **r,
+            "matched_shared": str(
+                shared_matches({h: ", ".join(f) for h, f in matched[r["run"]].items()})
+            ),
+        }
+        for r in results
+    ]
+    budget = context.shared_summary(REPORTS / "budget-2026-12-24-polza-dev-shared.csv")
+    assert context.shared_from_results(rows) == budget
+
+
+def test_results_csv_carries_the_column() -> None:
+    from reqgraph_evals.metrics import harness
+
+    assert "matched_shared" in harness.RESULT_FIELDS

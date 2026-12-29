@@ -91,6 +91,21 @@ def shared_summary(path: Path) -> dict[str, dict[str, Any]] | None:
     return out or None
 
 
+def shared_from_results(rows: Sequence[Mapping[str, str]]) -> dict[str, dict[str, Any]] | None:
+    """The same per method from the `matched_shared` column that the harness writes when it
+    scores a run (results of the final matrix); runs without the column or failed are skipped."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        if r.get("matched_shared") in ("", None) or r.get("error"):
+            continue
+        m = out.setdefault(r["method"], {"matched": 0, "shared": 0})
+        m["matched"] += int(r["matched"])
+        m["shared"] += int(r["matched_shared"])
+    for m in out.values():
+        m["share"] = round(m["shared"] / m["matched"], 4) if m["matched"] else 0.0
+    return out or None
+
+
 def pilot(human: Path, simulated: Path) -> dict[str, Any]:
     """T-306: the same case answered by a person and by the simulator; recall of each."""
 
