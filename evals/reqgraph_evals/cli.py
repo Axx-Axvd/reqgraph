@@ -1234,6 +1234,51 @@ def stats_power_cmd(
     typer.echo(text)
 
 
+@stats_app.command("report")
+def stats_report_cmd(
+    results: ResultFiles,
+    name: Annotated[str, typer.Option(help="имя отчёта: s6-<имя>.json, .md и два .svg")],
+    judge: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True, dir_okay=False, help="отчёт проверки судьи T-608 (judge-validity-*.json)"
+        ),
+    ] = None,
+    correction: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True, dir_okay=False, help="correction-*.csv из `stats correct` (раздел 4б)"
+        ),
+    ] = None,
+    web: Annotated[
+        Path | None,
+        typer.Option(
+            dir_okay=False,
+            help="копия JSON для страницы /eval, например apps/web/src/data/eval.json",
+        ),
+    ] = None,
+) -> None:
+    """Отчёт S6 (T-605): сравнения H1–H3 с Холмом по плану анализа, проверки устойчивости,
+    таблица методов, recall после k, уровни ИТ, абляции и графики; dev-матрица помечается dev."""
+    import csv
+    import json
+
+    from reqgraph_evals.metrics import report
+
+    extra = None
+    if correction:
+        with correction.open(encoding="utf-8") as fh:
+            extra = list(csv.DictReader(fh))
+    data = report.build(
+        results,
+        judge=json.loads(judge.read_text(encoding="utf-8")) if judge else None,
+        correction=extra,
+        inputs={k: v.as_posix() for k, v in (("judge", judge), ("correction", correction)) if v},
+    )
+    report.write(data, name=name, out=REPORTS, web=web)
+    typer.echo(report.markdown(data, name=name))
+
+
 pure_app = typer.Typer(
     no_args_is_help=True,
     help="Свой подсчёт на наборе PURE (T-308): доля типовых требований в настоящих документах.",

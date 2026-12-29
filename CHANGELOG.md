@@ -9,6 +9,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 ### Added
 
 - evals: results.csv records how matching picked the judge's candidates (`match_top_k`, `match_floor`), and the matrix summary warns which methods have failed runs left out of the means
+- evals: `reqgraph-evals stats report` — the S6 report by the analysis plan (H1a–H3 with Holm, sensitivity checks, tables, charts) and the public /eval page built from it; until the final matrix it shows the dev run of 24.12 marked as not a result (T-605)
 - SRS appendix C (open issues) also lists the client's replies that take back what was said or leave a question undecided, and a missing security requirement (T-607)
 - evals: `reqgraph-evals expert build | summary` — the package for the requirements specialist (SRS, TZ, schemes, brief and interview) and the form of 4 points on one page that works offline and by a public link (T-607)
 - evals: `reqgraph-evals matrix --final` — the final S6 matrix on test scenarios, opened only with a whole seal, scenarios named one by one and an approved committed analysis plan (T-602)
