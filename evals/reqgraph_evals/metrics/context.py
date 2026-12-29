@@ -63,8 +63,9 @@ def _read(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
-def retract_summary(path: Path) -> dict[str, dict[str, Any]]:
-    """Per method: saved runs and how many of them have a client turn that takes words back."""
+def retract_summary(path: Path) -> dict[str, dict[str, Any]] | None:
+    """Per method: saved runs and how many of them have a client turn that takes words back;
+    None for a file with no runs."""
     out: dict[str, dict[str, Any]] = {}
     for r in _read(path):
         m = out.setdefault(r["method"], {"runs": 0, "with_retract": 0})
@@ -72,12 +73,13 @@ def retract_summary(path: Path) -> dict[str, dict[str, Any]]:
         m["with_retract"] += int(r["retract_turns"]) > 0
     for m in out.values():
         m["share"] = round(m["with_retract"] / m["runs"], 6) if m["runs"] else None
-    return out
+    return out or None
 
 
-def shared_summary(path: Path) -> dict[str, dict[str, Any]]:
-    """Per method from budget-<name>.csv: full matches, how many share a found node, the share."""
-    return {
+def shared_summary(path: Path) -> dict[str, dict[str, Any]] | None:
+    """Per method from budget-<name>.csv: full matches, how many share a found node, the share.
+    None when the file has no `shared` rows: `budget --exact` leaves sealed test references out."""
+    out = {
         r["name"]: {
             "matched": int(r["n"]),
             "shared": int(r["short"] or 0),
@@ -86,6 +88,7 @@ def shared_summary(path: Path) -> dict[str, dict[str, Any]]:
         for r in _read(path)
         if r["section"] == "shared"
     }
+    return out or None
 
 
 def pilot(human: Path, simulated: Path) -> dict[str, Any]:
@@ -101,10 +104,16 @@ def pilot(human: Path, simulated: Path) -> dict[str, Any]:
     def mean(rows: Sequence[Mapping[str, str]], key: str) -> float:
         return round(sum(float(r[key]) for r in rows) / len(rows), 6)
 
+    if {r["scenario"] + r["character"] for r in people} != {
+        r["scenario"] + r["character"] for r in sims
+    }:
+        raise ValueError("в файлах пилота T-306 разные случаи: нужен один сценарий и характер")
     return {
         "case": people[0]["run"],
         "human_recall": mean(people, "recall"),
         "sim_recall": mean(sims, "recall"),
+        "human_partial": mean(people, "recall_partial"),
+        "sim_partial": mean(sims, "recall_partial"),
         "human_turns": mean(people, "turns"),
         "sim_turns": mean(sims, "turns"),
         "sources": [human.name, simulated.name],

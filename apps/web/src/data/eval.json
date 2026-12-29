@@ -621,6 +621,8 @@
       "case": "dev-01-cooperative-M2-human-r1",
       "human_recall": 0.0,
       "sim_recall": 0.8,
+      "human_partial": 0.36,
+      "sim_partial": 0.96,
       "human_turns": 15.0,
       "sim_turns": 13.0,
       "sources": [

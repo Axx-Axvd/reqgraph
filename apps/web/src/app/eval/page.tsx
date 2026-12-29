@@ -219,20 +219,24 @@ export default function EvalPage() {
               {ctx?.pilot && (
                 <>
                   {" "}
-                  В пробном интервью на одном сценарии с живым человеком найдено {share(ctx.pilot.human_recall)} скрытых требований, с
-                  симулятором — {share(ctx.pilot.sim_recall)}. Разрыв большой, а насколько он типичен, по одному случаю сказать нельзя.
+                  В пробном интервью на одном сценарии (другие модели, до основного эксперимента) полностью найдено{" "}
+                  {share(ctx.pilot.human_recall)} скрытых требований, когда отвечал живой человек, и {share(ctx.pilot.sim_recall)} с
+                  симулятором; хотя бы частично — {share(ctx.pilot.human_partial)} и {share(ctx.pilot.sim_partial)}. Разрыв большой, а
+                  насколько он типичен, по одному случаю сказать нельзя.
                 </>
               )}
             </li>
-            {ctx?.shared && (
+            {ctx?.shared && Object.keys(ctx.shared).length > 0 && (
               <li>
-                Один найденный пункт иногда засчитывается сразу нескольким эталонным требованиям, и recall метода от этого выше.
+                Один найденный пункт иногда засчитывается сразу нескольким эталонным требованиям, поэтому recall метода может быть
+                завышен.
                 Доля таких совпадений: {orderOf(ctx.shared).map(([m, v]) => `${m} ${share(v.share)}`).join(", ")}.
               </li>
             )}
-            {ctx?.retracts && (
+            {ctx?.retracts && Object.keys(ctx.retracts).length > 0 && (
               <li>
-                Симулятор иногда отрицает то, что сам сказал раньше. Прогонов с такой репликой:{" "}
+                Симулятор иногда отрицает то, что сам сказал раньше (поиск по списку выражений, а не по смыслу). Прогонов с такой
+                репликой:{" "}
                 {orderOf(ctx.retracts).map(([m, v]) => `${m} ${v.with_retract} из ${v.runs}`).join(", ")}.
               </li>
             )}
@@ -242,7 +246,7 @@ export default function EvalPage() {
               {ctx?.expert ? (
                 <>
                   {" "}
-                  на одном примере: по каждому из четырёх пунктов ({Object.entries(ctx.expert.scores)
+                  на одном примере из того же dev-прогона, один специалист: по каждому из четырёх пунктов ({Object.entries(ctx.expert.scores)
                     .map(([k, v]) => `${EXPERT_POINTS[k] ?? k} ${v} из 2`)
                     .join(", ")}), замечаний критичных {ctx.expert.remarks.critical}, существенных {ctx.expert.remarks.major}, мелких{" "}
                   {ctx.expert.remarks.minor}; итог — «{EXPERT_VERDICT[ctx.expert.verdict] ?? ctx.expert.verdict}».

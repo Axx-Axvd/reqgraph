@@ -203,6 +203,8 @@ def test_the_page_data_matches_the_committed_dev_report() -> None:
         },
     )
     assert {**rebuilt, "name": committed["name"]} == committed
+    md = root / f"evals/reports/s6-{committed['name']}.md"
+    assert md.read_text(encoding="utf-8") == report.markdown(rebuilt, name=committed["name"])
 
 
 def test_stats_select_is_the_one_rule(tmp_path: Path) -> None:

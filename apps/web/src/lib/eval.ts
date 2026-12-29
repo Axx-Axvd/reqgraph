@@ -46,7 +46,7 @@ export type EvalReport = {
   context?: {
     shared: Record<string, { matched: number; shared: number; share: number }> | null;
     retracts: Record<string, { runs: number; with_retract: number; share: number | null }> | null;
-    pilot: { case: string; human_recall: number; sim_recall: number } | null;
+    pilot: { case: string; human_recall: number; sim_recall: number; human_partial: number; sim_partial: number } | null;
     expert: { scores: Record<string, number>; remarks: { critical: number; major: number; minor: number }; verdict: string } | null;
   };
 };

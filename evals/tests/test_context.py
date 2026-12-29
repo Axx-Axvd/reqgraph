@@ -71,8 +71,30 @@ def test_the_saved_dev_files_give_the_numbers_of_the_journal() -> None:
     }
 
 
-def test_a_report_without_the_files_says_which_flag_is_missing(tmp_path: Path) -> None:
-    lines = report._context_lines({})
-    text = "\n".join(lines)
+def test_a_report_without_the_files_says_which_flag_is_missing() -> None:
+    text = "\n".join(report._context_lines({}))
     for flag in ("--pilot", "--budget", "--retracts", "--expert"):
         assert flag in text
+
+
+def test_a_budget_file_without_shared_rows_is_said_so_not_as_missing(tmp_path: Path) -> None:
+    """After T-602 `budget --exact` writes no shared rows for the sealed test references."""
+    budget = tmp_path / "budget.csv"
+    budget.write_text("section,name,k,n,mean,sd,min,max,wins,losses,ties,short,mean_no_fallback\n")
+    assert context.shared_summary(budget) is None
+    retract = tmp_path / "retract.csv"
+    context.write_retracts([], retract)
+    assert context.retract_summary(retract) is None
+    text = "\n".join(
+        report._context_lines({}, {"budget": budget.as_posix(), "retracts": retract.as_posix()})
+    )
+    assert "нет строк засчёта" in text and "нет прогонов" in text
+
+
+def test_pilot_files_of_different_cases_are_refused(tmp_path: Path) -> None:
+    head = "run,scenario,character,recall,recall_partial,turns,error\n"
+    human, sim = tmp_path / "h.csv", tmp_path / "s.csv"
+    human.write_text(head + "a,dev-01,cooperative,0,0.3,15,\n", encoding="utf-8")
+    sim.write_text(head + "b,dev-02,cooperative,0.8,0.9,13,\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="разные случаи"):
+        context.pilot(human, sim)

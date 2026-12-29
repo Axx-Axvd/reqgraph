@@ -458,7 +458,7 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
         )
     else:
         lines.append("- Согласие судьи (T-608): файл проверки судьи не передан (`--judge`).")
-    lines += _context_lines(report.get("context") or {})
+    lines += _context_lines(report.get("context") or {}, report.get("inputs"))
     lines += [
         "- H2 и H3 считаются проверками, которые цикл ремонта сам чинит: выигрыш M1 почти "
         "предопределён (мера T-613 не прошла правило 27.12); внешняя оценка — T-607, описательно.",
@@ -526,15 +526,18 @@ EXPERT_POINTS = {
 EXPERT_VERDICT = {"yes": "да", "rework": "после доработки", "no": "нет"}
 
 
-def _context_lines(ctx: Mapping[str, Any]) -> list[str]:
+def _context_lines(ctx: Mapping[str, Any], inputs: Mapping[str, Any] | None = None) -> list[str]:
     """The lines next to the conclusions; each names its file or says that it was not given."""
-    lines = []
+    lines: list[str] = []
+    inputs = inputs or {}
     pilot = ctx.get("pilot")
     if pilot:
         lines.append(
             "- Все выводы — «на симуляторе заказчика»: сессий с людьми T-609 нет (решение автора "
-            f"27.12). Пилот T-306 на одном случае ({pilot['case']}): recall с человеком "
-            f"{_pct(pilot['human_recall'])}, с симулятором {_pct(pilot['sim_recall'])} "
+            f"27.12). Пилот T-306 на одном случае ({pilot['case']}, другой профиль моделей, "
+            f"{pilot['human_turns']:.0f} и {pilot['sim_turns']:.0f} вопросов): recall с человеком "
+            f"{_pct(pilot['human_recall'])}, с симулятором {_pct(pilot['sim_recall'])}; "
+            f"с частичными {_pct(pilot['human_partial'])} и {_pct(pilot['sim_partial'])} "
             f"(`{'`, `'.join(pilot['sources'])}`)."
         )
     else:
@@ -551,6 +554,11 @@ def _context_lines(ctx: Mapping[str, Any]) -> list[str]:
             "- Найденный узел засчитан нескольким эталонам (раздел 4а, совпадения «полностью» "
             f"вне брифа): {per}. recall такого метода может быть завышен."
         )
+    elif "budget" in inputs:
+        lines.append(
+            "- Засчёт одного узла нескольким эталонам (4а): в файле `--budget` нет строк засчёта "
+            "(`budget --exact` пропускает запечатанные test-эталоны)."
+        )
     else:
         lines.append("- Засчёт одного узла нескольким эталонам (4а): `--budget` не передан.")
     back = ctx.get("retracts")
@@ -562,6 +570,8 @@ def _context_lines(ctx: Mapping[str, Any]) -> list[str]:
             "- Симулятор отрицает свои прежние слова (список выражений приложения В SRS), "
             f"прогонов с такой репликой: {per}."
         )
+    elif "retracts" in inputs:
+        lines.append("- Отрицания симулятора: в файле `--retracts` нет прогонов.")
     else:
         lines.append("- Отрицания симулятора: `--retracts` не передан.")
     expert = ctx.get("expert")
@@ -571,7 +581,8 @@ def _context_lines(ctx: Mapping[str, Any]) -> list[str]:
         )
         r = expert["remarks"]
         lines.append(
-            f"- Рядом с H2 и H3 — T-607, один специалист на одном dev-случае: {scores}; замечаний "
+            f"- Рядом с H2 и H3 — T-607, один специалист, пакет одного случая dev-прогона 24.12: "
+            f"{scores}; замечаний "
             f"критичных {r['critical']}, существенных {r['major']}, мелких {r['minor']}; итог — "
             f"{EXPERT_VERDICT.get(expert['verdict'], expert['verdict'])} (`{expert['source']}`)."
         )
