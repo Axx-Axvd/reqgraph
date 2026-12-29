@@ -323,6 +323,7 @@ async def test_the_harness_scores_a_saved_run(tmp_path: Path) -> None:
     assert (result.hidden_typical, result.hidden_unique) == (20, 5)  # T-308 labels of dev-01
     assert result.matched_typical + result.matched_unique == result.matched
     assert result.judge_model.startswith("function/") and result.embedding_model
+    assert (result.match_top_k, result.match_floor) == (10, 0.5)  # audit P1-4: matching settings
     assert result.llm_calls > row.llm_calls  # the judge's calls are counted too
     # T-612: recall after k questions; one question asked, so every k sees the whole interview
     assert result.recall_k6 == result.recall_k40 == result.recall
