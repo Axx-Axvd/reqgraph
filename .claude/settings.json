@@ -6,7 +6,6 @@
       "Write(./evals/scenarios/test-*/**)",
       "Bash(cat evals/scenarios/test-*)",
       "Bash(cat ./evals/scenarios/test-*)",
-      "Bash(*evals/scenarios/test-*)",
       "Bash(*scenarios/test-*)"
     ]
   }
