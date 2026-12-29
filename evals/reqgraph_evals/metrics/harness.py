@@ -28,7 +28,9 @@ from reqgraph.sim.stakeholder import Character
 from reqgraph_evals import interview, oneshot
 from reqgraph_evals.metrics.quality import quality
 from reqgraph_evals.metrics.recall import (
+    FLOOR,
     KS,
+    TOP_K,
     Pair,
     Verdict,
     by_group,
@@ -114,6 +116,9 @@ class Result:
     package_version: str = ""
     judge_model: str = ""
     embedding_model: str = ""
+    # audit P1-4: how matching picked the judge's candidates (recall.TOP_K, recall.FLOOR)
+    match_top_k: int | None = None
+    match_floor: float | None = None
     upstreams: str = ""  # role=upstream×calls behind Polza.ai or OpenRouter, the judge included
     turns: int = 0
     end: str = ""
@@ -214,7 +219,12 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
             return verdict
 
         result = await recall(
-            scenario.hidden.requirements, found_requirements(graph), embed=vectors, judge=judge
+            scenario.hidden.requirements,
+            found_requirements(graph),
+            embed=vectors,
+            judge=judge,
+            top_k=TOP_K,
+            floor=FLOOR,
         )
         self.collected.pairs += [_pair(ctx.inputs.name, p) for p in result.pairs]
         at = found_after(graph)
@@ -228,6 +238,8 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
             "recall_all": round(result.recall_all, 4),
             "hidden": result.hidden,
             "matched": len(result.matched),
+            "match_top_k": TOP_K,
+            "match_floor": FLOOR,
             **by_group(scenario.hidden.requirements, result.matched),
         }
 
@@ -568,6 +580,8 @@ def _result(
         if key in RESULT_FIELDS:
             setattr(result, key, value)
     result.requirements = int(result.requirements)
+    if result.match_top_k is not None:
+        result.match_top_k = int(result.match_top_k)
     result.hidden, result.matched, result.errors = (
         int(result.hidden),
         int(result.matched),
@@ -680,6 +694,7 @@ def methods_markdown(results: Sequence[Result]) -> list[str]:
         "",
         "Средние — по прогонам без ошибки; $ и минуты — по всем прогонам метода.",
         "",
+        *_failed_note(results, order, label),
         "| Метод | Прогонов | без ошибки | recall | с частичными | Требований | Ошибок проверок "
         "| $ | Минут |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -712,6 +727,26 @@ def methods_markdown(results: Sequence[Result]) -> list[str]:
         top = max(spent.values())
         lines += _bars("$ по методам", "$", {m: round(v, 4) for m, v in spent.items()}, top)
     return lines
+
+
+def _failed_note(
+    results: Sequence[Result], order: Sequence[str], label: Callable[[Result], str]
+) -> list[str]:
+    """A warning when some runs failed (audit P2-1): the means above leave them out, so a method
+    that fails more often looks better than it is; the comparison itself goes by T-614."""
+    failed = []
+    for method in order:
+        runs = [r for r in results if label(r) == method]
+        if bad := sum(bool(r.error) for r in runs):
+            failed.append(f"{method} — {bad} из {len(runs)}")
+    if not failed:
+        return []
+    return [
+        f"> Упавшие прогоны не входят в средние: {', '.join(failed)}. Сравнивать методы — по "
+        "`reqgraph-evals stats compare` с правилом учёта упавших из плана анализа (T-614), "
+        "а не по этой таблице.",
+        "",
+    ]
 
 
 def _by_questions(

@@ -145,6 +145,9 @@ def test_the_summary_averages_each_method_and_draws_charts() -> None:
     text = harness.summary_markdown(results)
     assert "| M2 | 2 | 2 | 70% | 70% | 10.0 | 0.0 | 0.0400 | 0.0 |" in text
     assert "| B3 | 1 | 0 | — | — | — | — | 0.0100 | 0.0 |" in text
+    # audit P2-1: the means leave failed runs out, so the summary says so and how many per method
+    assert "Упавшие прогоны не входят в средние: B3 — 1 из 1." in text
+    assert "Упавшие прогоны" not in harness.summary_markdown(results[:3])
     chart = text[text.index("```mermaid") :]
     assert 'x-axis ["M2", "M1"]' in chart and "bar [70, 40]" in chart  # the order of METHODS
     assert 'x-axis ["M2", "M1", "B3"]' in chart  # money: every method that spent it
