@@ -1,8 +1,9 @@
-"""Is an interviewer's question narrow (T-321)? Checked by code, not a model.
+"""Is a question of the coverage interviewer (M2) narrow (T-321, T-322)? Checked by code.
 
 Flaws: examples («например, врач заболел…»), «кроме…» that cuts the area, several questions in one,
-more than MAX_CHARS. T-321 tried the check inside M2 with one retry: rejected by its decision rule
-(docs/journal.md, 29.12), so it stays here as a measure of saved dialogs (questions.py).
+more than MAX_CHARS. The interviewer asks a flawed question again once with the reasons; the second
+answer is kept as it is (agents/nodes.py). T-321 rejected it after 12 questions; T-322 checks it
+after 30 (docs/journal.md, 29.12). evals/reqgraph_evals/questions.py uses it on saved dialogs.
 """
 
 import re

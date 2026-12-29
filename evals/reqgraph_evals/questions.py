@@ -22,8 +22,9 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from reqgraph.agents.question_check import flaws
+
 from reqgraph_evals.metrics.budget import REPORTS, told_at
-from reqgraph_evals.question_check import flaws
 from reqgraph_evals.scenario import load_scenario
 
 QUESTION = re.compile(r"^## Вопрос (\d+)(?: \((\w+)\))?", re.M)
