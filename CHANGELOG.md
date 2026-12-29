@@ -49,6 +49,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- The coverage interviewer (M2) asks a short open question about the whole area, without examples or «кроме»; a narrow question is asked again once (T-321, T-322)
 - The public demo is published (T-506): https://reqgraph-sigma.vercel.app; Render rebuilds the API image only
   when its inputs change (`buildFilter` in `render.yaml`).
 

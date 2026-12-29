@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from reqgraph.agents.common import start
 from reqgraph.agents.coverage import coverage_of, facts_by_area, queue
 from reqgraph.agents.prompts import load_prompt
+from reqgraph.agents.question_check import flaws
 from reqgraph.agents.reviewer import fingerprints
 from reqgraph.agents.runtime import RunContext
 from reqgraph.agents.state import RunState
@@ -160,6 +161,18 @@ async def interviewer(state: RunState, runtime: Runtime[RunContext]) -> dict[str
     except BudgetExceeded:
         ctx.events.emit("stop", reason="budget", node="interviewer")
         return {"stop": "budget"}
+    if ctx.interviewer == "coverage" and (found := flaws(question.text)):
+        # T-321: a narrow question is asked again once; the second one is kept as it is
+        ctx.events.emit("question_retry", turn=state["turns"] + 1, reasons=len(found))
+        note = load_prompt("interviewer/retry").render(question=question.text, flaws=found)
+        try:
+            retry = load_prompt("interviewer/retry")  # its hash goes into the run records
+            question, budget = await ctx.ask(
+                "interviewer", prompt + "\n\n" + note, Question, budget, template=retry
+            )
+        except BudgetExceeded:
+            ctx.events.emit("stop", reason="budget", node="interviewer")
+            return {"stop": "budget"}
     if question.done and ctx.interviewer == "free":
         ctx.events.emit("interview_end", reason="interviewer", turns=state["turns"])
         return {"budget": budget, "question": None, "interview_done": True}
