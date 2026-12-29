@@ -1,0 +1,1419 @@
+{
+ "variants": [
+  {
+   "variant": "A",
+   "k": 3,
+   "floor": 0.5,
+   "mean_candidates": 3.0,
+   "max": 3,
+   "no_candidates": 0,
+   "claude": {
+    "n": 40,
+    "outside": 6,
+    "share": 0.15,
+    "low": 0.07061091708507435,
+    "high": 0.2907262603902003,
+    "lost_full": 4,
+    "codes": [
+     "F003",
+     "F006",
+     "F016",
+     "F017",
+     "F028",
+     "F031"
+    ]
+   },
+   "chatgpt": {
+    "n": 40,
+    "outside": 8,
+    "share": 0.2,
+    "low": 0.10499864973166874,
+    "high": 0.34757607381856676,
+    "lost_full": 5,
+    "codes": [
+     "F003",
+     "F006",
+     "F012",
+     "F016",
+     "F017",
+     "F019",
+     "F021",
+     "F028"
+    ]
+   }
+  },
+  {
+   "variant": "B",
+   "k": 5,
+   "floor": 0.5,
+   "mean_candidates": 5.0,
+   "max": 5,
+   "no_candidates": 0,
+   "claude": {
+    "n": 40,
+    "outside": 2,
+    "share": 0.05,
+    "low": 0.013820377146101098,
+    "high": 0.165041708179252,
+    "lost_full": 2,
+    "codes": [
+     "F003",
+     "F016"
+    ]
+   },
+   "chatgpt": {
+    "n": 40,
+    "outside": 5,
+    "share": 0.125,
+    "low": 0.05459419773541284,
+    "high": 0.26112420670238146,
+    "lost_full": 3,
+    "codes": [
+     "F003",
+     "F012",
+     "F016",
+     "F019",
+     "F021"
+    ]
+   }
+  },
+  {
+   "variant": "C",
+   "k": 5,
+   "floor": 0.4,
+   "mean_candidates": 5.0,
+   "max": 5,
+   "no_candidates": 0,
+   "claude": {
+    "n": 40,
+    "outside": 2,
+    "share": 0.05,
+    "low": 0.013820377146101098,
+    "high": 0.165041708179252,
+    "lost_full": 2,
+    "codes": [
+     "F003",
+     "F016"
+    ]
+   },
+   "chatgpt": {
+    "n": 40,
+    "outside": 5,
+    "share": 0.125,
+    "low": 0.05459419773541284,
+    "high": 0.26112420670238146,
+    "lost_full": 3,
+    "codes": [
+     "F003",
+     "F012",
+     "F016",
+     "F019",
+     "F021"
+    ]
+   }
+  },
+  {
+   "variant": "D",
+   "k": 10,
+   "floor": 0.5,
+   "mean_candidates": 10.0,
+   "max": 10,
+   "no_candidates": 0,
+   "claude": {
+    "n": 40,
+    "outside": 0,
+    "share": 0.0,
+    "low": 0.0,
+    "high": 0.08762453925039232,
+    "lost_full": 0,
+    "codes": []
+   },
+   "chatgpt": {
+    "n": 40,
+    "outside": 0,
+    "share": 0.0,
+    "low": 0.0,
+    "high": 0.08762453925039232,
+    "lost_full": 0,
+    "codes": []
+   }
+  },
+  {
+   "variant": "E",
+   "k": 10,
+   "floor": 0.4,
+   "mean_candidates": 10.0,
+   "max": 10,
+   "no_candidates": 0,
+   "claude": {
+    "n": 40,
+    "outside": 0,
+    "share": 0.0,
+    "low": 0.0,
+    "high": 0.08762453925039232,
+    "lost_full": 0,
+    "codes": []
+   },
+   "chatgpt": {
+    "n": 40,
+    "outside": 0,
+    "share": 0.0,
+    "low": 0.0,
+    "high": 0.08762453925039232,
+    "lost_full": 0,
+    "codes": []
+   }
+  },
+  {
+   "variant": "F",
+   "k": 20,
+   "floor": 0.4,
+   "mean_candidates": 20.0,
+   "max": 20,
+   "no_candidates": 0,
+   "claude": {
+    "n": 40,
+    "outside": 0,
+    "share": 0.0,
+    "low": 0.0,
+    "high": 0.08762453925039232,
+    "lost_full": 0,
+    "codes": []
+   },
+   "chatgpt": {
+    "n": 40,
+    "outside": 0,
+    "share": 0.0,
+    "low": 0.0,
+    "high": 0.08762453925039232,
+    "lost_full": 0,
+    "codes": []
+   }
+  }
+ ],
+ "a_reproduced": true,
+ "embedding_model": "polza/google/gemini-embedding-001",
+ "worst_rank": {
+  "claude": {
+   "F002": [
+    1,
+    0.946
+   ],
+   "F003": [
+    8,
+    0.8
+   ],
+   "F005": [
+    1,
+    0.948
+   ],
+   "F006": [
+    5,
+    0.84
+   ],
+   "F008": [
+    2,
+    0.765
+   ],
+   "F009": [
+    2,
+    0.913
+   ],
+   "F010": [
+    1,
+    0.91
+   ],
+   "F011": [
+    1,
+    0.923
+   ],
+   "F015": [
+    3,
+    0.695
+   ],
+   "F016": [
+    6,
+    0.8
+   ],
+   "F017": [
+    4,
+    0.85
+   ],
+   "F018": [
+    3,
+    0.822
+   ],
+   "F019": [
+    2,
+    0.848
+   ],
+   "F023": [
+    1,
+    0.931
+   ],
+   "F024": [
+    1,
+    0.941
+   ],
+   "F025": [
+    1,
+    0.89
+   ],
+   "F028": [
+    4,
+    0.687
+   ],
+   "F029": [
+    1,
+    0.752
+   ],
+   "F031": [
+    4,
+    0.747
+   ],
+   "F032": [
+    1,
+    0.803
+   ],
+   "F033": [
+    2,
+    0.805
+   ],
+   "F034": [
+    1,
+    0.909
+   ],
+   "F035": [
+    1,
+    0.93
+   ],
+   "F036": [
+    1,
+    0.938
+   ],
+   "F037": [
+    1,
+    0.891
+   ],
+   "F039": [
+    1,
+    0.945
+   ],
+   "F040": [
+    2,
+    0.884
+   ]
+  },
+  "chatgpt": {
+   "F002": [
+    2,
+    0.761
+   ],
+   "F003": [
+    8,
+    0.8
+   ],
+   "F005": [
+    1,
+    0.948
+   ],
+   "F006": [
+    5,
+    0.84
+   ],
+   "F008": [
+    2,
+    0.765
+   ],
+   "F009": [
+    2,
+    0.913
+   ],
+   "F010": [
+    1,
+    0.91
+   ],
+   "F011": [
+    1,
+    0.923
+   ],
+   "F012": [
+    8,
+    0.714
+   ],
+   "F015": [
+    3,
+    0.695
+   ],
+   "F016": [
+    6,
+    0.8
+   ],
+   "F017": [
+    4,
+    0.85
+   ],
+   "F018": [
+    3,
+    0.822
+   ],
+   "F019": [
+    8,
+    0.73
+   ],
+   "F021": [
+    9,
+    0.678
+   ],
+   "F023": [
+    1,
+    0.931
+   ],
+   "F024": [
+    1,
+    0.941
+   ],
+   "F025": [
+    1,
+    0.89
+   ],
+   "F028": [
+    4,
+    0.687
+   ],
+   "F029": [
+    2,
+    0.726
+   ],
+   "F032": [
+    3,
+    0.779
+   ],
+   "F033": [
+    2,
+    0.805
+   ],
+   "F034": [
+    1,
+    0.909
+   ],
+   "F035": [
+    1,
+    0.93
+   ],
+   "F036": [
+    1,
+    0.938
+   ],
+   "F037": [
+    1,
+    0.891
+   ],
+   "F038": [
+    1,
+    0.81
+   ],
+   "F039": [
+    1,
+    0.945
+   ],
+   "F040": [
+    2,
+    0.884
+   ]
+  }
+ },
+ "judge_model": "polza/qwen/qwen3.8-27b (reasoning off)",
+ "runs_k10": [
+  {
+   "run": "dev-01-contradictory-B1-r1",
+   "k": 10,
+   "recall": 0.56,
+   "recall_partial": 0.84,
+   "recall_all": 0.6333333333333333,
+   "recall_k6": 0.32,
+   "recall_k12": 0.48,
+   "recall_k20": 0.56,
+   "recall_k30": 0.56,
+   "recall_k40": 0.56,
+   "calls": 30,
+   "cost_usd": 0.0130378965,
+   "list_cost_usd": 0.00646329,
+   "in": 41073,
+   "outt": 2550,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-contradictory-B2-r1",
+   "k": 10,
+   "recall": 0.28,
+   "recall_partial": 0.56,
+   "recall_all": 0.4,
+   "recall_k6": 0.12,
+   "recall_k12": 0.16,
+   "recall_k20": 0.28,
+   "recall_k30": 0.28,
+   "recall_k40": 0.28,
+   "calls": 30,
+   "cost_usd": 0.012303223875,
+   "list_cost_usd": 0.006411748,
+   "in": 40639,
+   "outt": 2554,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-contradictory-B3-r1",
+   "k": 10,
+   "recall": 0.68,
+   "recall_partial": 0.96,
+   "recall_all": 0.7333333333333333,
+   "recall_k6": 0.48,
+   "recall_k12": 0.68,
+   "recall_k20": 0.68,
+   "recall_k30": 0.68,
+   "recall_k40": 0.68,
+   "calls": 30,
+   "cost_usd": 0.011456081625,
+   "list_cost_usd": 0.00643946725,
+   "in": 40758,
+   "outt": 2578,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-contradictory-M1-r1",
+   "k": 10,
+   "recall": 0.72,
+   "recall_partial": 0.88,
+   "recall_all": 0.7666666666666667,
+   "recall_k6": 0.56,
+   "recall_k12": 0.72,
+   "recall_k20": 0.72,
+   "recall_k30": 0.72,
+   "recall_k40": 0.72,
+   "calls": 30,
+   "cost_usd": 0.013497936375,
+   "list_cost_usd": 0.00650152875,
+   "in": 41382,
+   "outt": 2550,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-contradictory-M2-r1",
+   "k": 10,
+   "recall": 0.84,
+   "recall_partial": 1.0,
+   "recall_all": 0.8666666666666667,
+   "recall_k6": 0.52,
+   "recall_k12": 0.72,
+   "recall_k20": 0.76,
+   "recall_k30": 0.84,
+   "recall_k40": 0.84,
+   "calls": 30,
+   "cost_usd": 0.01266984525,
+   "list_cost_usd": 0.006415471375,
+   "in": 40026,
+   "outt": 2701,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-cooperative-B1-r1",
+   "k": 10,
+   "recall": 0.56,
+   "recall_partial": 0.68,
+   "recall_all": 0.6333333333333333,
+   "recall_k6": 0.36,
+   "recall_k12": 0.56,
+   "recall_k20": 0.56,
+   "recall_k30": 0.56,
+   "recall_k40": 0.56,
+   "calls": 30,
+   "cost_usd": 0.013646562125000001,
+   "list_cost_usd": 0.00650496425,
+   "in": 41611,
+   "outt": 2504,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-cooperative-B2-r1",
+   "k": 10,
+   "recall": 0.68,
+   "recall_partial": 0.72,
+   "recall_all": 0.7666666666666667,
+   "recall_k6": 0.52,
+   "recall_k12": 0.68,
+   "recall_k20": 0.68,
+   "recall_k30": 0.68,
+   "recall_k40": 0.68,
+   "calls": 30,
+   "cost_usd": 0.012968803374999999,
+   "list_cost_usd": 0.006445996,
+   "in": 40942,
+   "outt": 2548,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-cooperative-B3-r1",
+   "k": 10,
+   "recall": 0.8,
+   "recall_partial": 0.84,
+   "recall_all": 0.9,
+   "recall_k6": 0.6,
+   "recall_k12": 0.8,
+   "recall_k20": 0.8,
+   "recall_k30": 0.8,
+   "recall_k40": 0.8,
+   "calls": 30,
+   "cost_usd": 0.0128548325,
+   "list_cost_usd": 0.006435771625,
+   "in": 40925,
+   "outt": 2533,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-cooperative-M1-r1",
+   "k": 10,
+   "recall": 0.48,
+   "recall_partial": 0.72,
+   "recall_all": 0.6,
+   "recall_k6": 0.44,
+   "recall_k12": 0.48,
+   "recall_k20": 0.48,
+   "recall_k30": 0.48,
+   "recall_k40": 0.48,
+   "calls": 30,
+   "cost_usd": 0.01308896525,
+   "list_cost_usd": 0.00652605725,
+   "in": 40889,
+   "outt": 2708,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-cooperative-M2-r1",
+   "k": 10,
+   "recall": 0.8,
+   "recall_partial": 1.0,
+   "recall_all": 0.8333333333333334,
+   "recall_k6": 0.52,
+   "recall_k12": 0.64,
+   "recall_k20": 0.8,
+   "recall_k30": 0.8,
+   "recall_k40": 0.8,
+   "calls": 30,
+   "cost_usd": 0.012170255125,
+   "list_cost_usd": 0.006519173875,
+   "in": 40864,
+   "outt": 2701,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-vague-B1-r1",
+   "k": 10,
+   "recall": 0.24,
+   "recall_partial": 0.64,
+   "recall_all": 0.36666666666666664,
+   "recall_k6": 0.04,
+   "recall_k12": 0.04,
+   "recall_k20": 0.16,
+   "recall_k30": 0.24,
+   "recall_k40": 0.24,
+   "calls": 30,
+   "cost_usd": 0.011675247125,
+   "list_cost_usd": 0.006219008000000001,
+   "in": 39169,
+   "outt": 2534,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-vague-B2-r1",
+   "k": 10,
+   "recall": 0.24,
+   "recall_partial": 0.44,
+   "recall_all": 0.36666666666666664,
+   "recall_k6": 0.08,
+   "recall_k12": 0.08,
+   "recall_k20": 0.2,
+   "recall_k30": 0.24,
+   "recall_k40": 0.24,
+   "calls": 30,
+   "cost_usd": 0.01275840775,
+   "list_cost_usd": 0.0064958228750000005,
+   "in": 41629,
+   "outt": 2483,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-vague-B3-r1",
+   "k": 10,
+   "recall": 0.2,
+   "recall_partial": 0.28,
+   "recall_all": 0.3333333333333333,
+   "recall_k6": 0.12,
+   "recall_k12": 0.2,
+   "recall_k20": 0.2,
+   "recall_k30": 0.2,
+   "recall_k40": 0.2,
+   "calls": 30,
+   "cost_usd": 0.012308192875,
+   "list_cost_usd": 0.0063694245,
+   "in": 40157,
+   "outt": 2586,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-vague-M1-r1",
+   "k": 10,
+   "recall": 0.28,
+   "recall_partial": 0.56,
+   "recall_all": 0.4,
+   "recall_k6": 0.0,
+   "recall_k12": 0.08,
+   "recall_k20": 0.2,
+   "recall_k30": 0.28,
+   "recall_k40": 0.28,
+   "calls": 30,
+   "cost_usd": 0.0125822995,
+   "list_cost_usd": 0.00653914525,
+   "in": 41196,
+   "outt": 2662,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-01-vague-M2-r1",
+   "k": 10,
+   "recall": 0.4,
+   "recall_partial": 0.72,
+   "recall_all": 0.5,
+   "recall_k6": 0.04,
+   "recall_k12": 0.16,
+   "recall_k20": 0.28,
+   "recall_k30": 0.4,
+   "recall_k40": 0.4,
+   "calls": 30,
+   "cost_usd": 0.012419096125000001,
+   "list_cost_usd": 0.00646786875,
+   "in": 41110,
+   "outt": 2550,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-contradictory-B1-r1",
+   "k": 10,
+   "recall": 0.18181818181818182,
+   "recall_partial": 0.3333333333333333,
+   "recall_all": 0.35555555555555557,
+   "recall_k6": 0.15151515151515152,
+   "recall_k12": 0.18181818181818182,
+   "recall_k20": 0.18181818181818182,
+   "recall_k30": 0.18181818181818182,
+   "recall_k40": 0.18181818181818182,
+   "calls": 45,
+   "cost_usd": 0.018872617,
+   "list_cost_usd": 0.00925394125,
+   "in": 58724,
+   "outt": 3670,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-contradictory-B2-r1",
+   "k": 10,
+   "recall": 0.09090909090909091,
+   "recall_partial": 0.3939393939393939,
+   "recall_all": 0.3111111111111111,
+   "recall_k6": 0.0,
+   "recall_k12": 0.0,
+   "recall_k20": 0.030303030303030304,
+   "recall_k30": 0.09090909090909091,
+   "recall_k40": 0.09090909090909091,
+   "calls": 45,
+   "cost_usd": 0.0176912745,
+   "list_cost_usd": 0.0093360795,
+   "in": 59274,
+   "outt": 3696,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-contradictory-B3-r1",
+   "k": 10,
+   "recall": 0.5454545454545454,
+   "recall_partial": 0.7878787878787878,
+   "recall_all": 0.6222222222222222,
+   "recall_k6": 0.30303030303030304,
+   "recall_k12": 0.5454545454545454,
+   "recall_k20": 0.5454545454545454,
+   "recall_k30": 0.5454545454545454,
+   "recall_k40": 0.5454545454545454,
+   "calls": 45,
+   "cost_usd": 0.01772980725,
+   "list_cost_usd": 0.009510237625000001,
+   "in": 60047,
+   "outt": 3841,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-contradictory-M1-r1",
+   "k": 10,
+   "recall": 0.21212121212121213,
+   "recall_partial": 0.30303030303030304,
+   "recall_all": 0.4,
+   "recall_k6": 0.21212121212121213,
+   "recall_k12": 0.21212121212121213,
+   "recall_k20": 0.21212121212121213,
+   "recall_k30": 0.21212121212121213,
+   "recall_k40": 0.21212121212121213,
+   "calls": 45,
+   "cost_usd": 0.017954443875,
+   "list_cost_usd": 0.009418374,
+   "in": 60044,
+   "outt": 3672,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-contradictory-M2-r1",
+   "k": 10,
+   "recall": 0.696969696969697,
+   "recall_partial": 0.8181818181818182,
+   "recall_all": 0.7555555555555555,
+   "recall_k6": 0.36363636363636365,
+   "recall_k12": 0.5757575757575758,
+   "recall_k20": 0.6363636363636364,
+   "recall_k30": 0.696969696969697,
+   "recall_k40": 0.696969696969697,
+   "calls": 45,
+   "cost_usd": 0.019093631125,
+   "list_cost_usd": 0.009832759875,
+   "in": 62487,
+   "outt": 3879,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-cooperative-B1-r1",
+   "k": 10,
+   "recall": 0.3333333333333333,
+   "recall_partial": 0.5757575757575758,
+   "recall_all": 0.4444444444444444,
+   "recall_k6": 0.0,
+   "recall_k12": 0.12121212121212122,
+   "recall_k20": 0.24242424242424243,
+   "recall_k30": 0.3333333333333333,
+   "recall_k40": 0.3333333333333333,
+   "calls": 45,
+   "cost_usd": 0.01826163475,
+   "list_cost_usd": 0.009279309000000001,
+   "in": 58789,
+   "outt": 3702,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-cooperative-B2-r1",
+   "k": 10,
+   "recall": 0.42424242424242425,
+   "recall_partial": 0.48484848484848486,
+   "recall_all": 0.5777777777777777,
+   "recall_k6": 0.09090909090909091,
+   "recall_k12": 0.24242424242424243,
+   "recall_k20": 0.30303030303030304,
+   "recall_k30": 0.42424242424242425,
+   "recall_k40": 0.42424242424242425,
+   "calls": 45,
+   "cost_usd": 0.017941559375,
+   "list_cost_usd": 0.009525369625,
+   "in": 60668,
+   "outt": 3727,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-cooperative-B3-r1",
+   "k": 10,
+   "recall": 0.696969696969697,
+   "recall_partial": 0.696969696969697,
+   "recall_all": 0.8,
+   "recall_k6": 0.3939393939393939,
+   "recall_k12": 0.696969696969697,
+   "recall_k20": 0.696969696969697,
+   "recall_k30": 0.696969696969697,
+   "recall_k40": 0.696969696969697,
+   "calls": 45,
+   "cost_usd": 0.01879823775,
+   "list_cost_usd": 0.009745479875000001,
+   "in": 61038,
+   "outt": 4049,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-cooperative-M1-r1",
+   "k": 10,
+   "recall": 0.3333333333333333,
+   "recall_partial": 0.45454545454545453,
+   "recall_all": 0.5111111111111111,
+   "recall_k6": 0.030303030303030304,
+   "recall_k12": 0.24242424242424243,
+   "recall_k20": 0.2727272727272727,
+   "recall_k30": 0.3333333333333333,
+   "recall_k40": 0.3333333333333333,
+   "calls": 45,
+   "cost_usd": 0.0172505535,
+   "list_cost_usd": 0.009428039375,
+   "in": 59759,
+   "outt": 3755,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-cooperative-M2-r1",
+   "k": 10,
+   "recall": 0.8181818181818182,
+   "recall_partial": 0.8484848484848485,
+   "recall_all": 0.8888888888888888,
+   "recall_k6": 0.36363636363636365,
+   "recall_k12": 0.6060606060606061,
+   "recall_k20": 0.7575757575757576,
+   "recall_k30": 0.8181818181818182,
+   "recall_k40": 0.8181818181818182,
+   "calls": 45,
+   "cost_usd": 0.018235643625,
+   "list_cost_usd": 0.009554894000000001,
+   "in": 60141,
+   "outt": 3902,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-vague-B1-r1",
+   "k": 10,
+   "recall": 0.15151515151515152,
+   "recall_partial": 0.48484848484848486,
+   "recall_all": 0.37777777777777777,
+   "recall_k6": 0.030303030303030304,
+   "recall_k12": 0.06060606060606061,
+   "recall_k20": 0.09090909090909091,
+   "recall_k30": 0.15151515151515152,
+   "recall_k40": 0.15151515151515152,
+   "calls": 45,
+   "cost_usd": 0.017783050875,
+   "list_cost_usd": 0.009220513125,
+   "in": 58432,
+   "outt": 3675,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-vague-B2-r1",
+   "k": 10,
+   "recall": 0.24242424242424243,
+   "recall_partial": 0.45454545454545453,
+   "recall_all": 0.4444444444444444,
+   "recall_k6": 0.0,
+   "recall_k12": 0.030303030303030304,
+   "recall_k20": 0.15151515151515152,
+   "recall_k30": 0.24242424242424243,
+   "recall_k40": 0.24242424242424243,
+   "calls": 45,
+   "cost_usd": 0.018341425625,
+   "list_cost_usd": 0.009749880625,
+   "in": 62141,
+   "outt": 3805,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-vague-B3-r1",
+   "k": 10,
+   "recall": 0.06060606060606061,
+   "recall_partial": 0.3939393939393939,
+   "recall_all": 0.3111111111111111,
+   "recall_k6": 0.030303030303030304,
+   "recall_k12": 0.06060606060606061,
+   "recall_k20": 0.06060606060606061,
+   "recall_k30": 0.06060606060606061,
+   "recall_k40": 0.06060606060606061,
+   "calls": 45,
+   "cost_usd": 0.018782365500000002,
+   "list_cost_usd": 0.009525674875,
+   "in": 60093,
+   "outt": 3859,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-vague-M1-r1",
+   "k": 10,
+   "recall": 0.09090909090909091,
+   "recall_partial": 0.48484848484848486,
+   "recall_all": 0.3111111111111111,
+   "recall_k6": 0.06060606060606061,
+   "recall_k12": 0.06060606060606061,
+   "recall_k20": 0.06060606060606061,
+   "recall_k30": 0.09090909090909091,
+   "recall_k40": 0.09090909090909091,
+   "calls": 45,
+   "cost_usd": 0.01794240225,
+   "list_cost_usd": 0.009588369250000001,
+   "in": 60534,
+   "outt": 3874,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-02-vague-M2-r1",
+   "k": 10,
+   "recall": 0.2727272727272727,
+   "recall_partial": 0.42424242424242425,
+   "recall_all": 0.4666666666666667,
+   "recall_k6": 0.030303030303030304,
+   "recall_k12": 0.12121212121212122,
+   "recall_k20": 0.2727272727272727,
+   "recall_k30": 0.2727272727272727,
+   "recall_k40": 0.2727272727272727,
+   "calls": 45,
+   "cost_usd": 0.018163343875,
+   "list_cost_usd": 0.009606376750000001,
+   "in": 60942,
+   "outt": 3814,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-contradictory-B1-r1",
+   "k": 10,
+   "recall": 0.4489795918367347,
+   "recall_partial": 0.6122448979591837,
+   "recall_all": 0.5538461538461539,
+   "recall_k6": 0.10204081632653061,
+   "recall_k12": 0.20408163265306123,
+   "recall_k20": 0.3469387755102041,
+   "recall_k30": 0.4489795918367347,
+   "recall_k40": 0.4489795918367347,
+   "calls": 65,
+   "cost_usd": 0.0264967745,
+   "list_cost_usd": 0.0138749605,
+   "in": 88611,
+   "outt": 5374,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-contradictory-B2-r1",
+   "k": 10,
+   "recall": 0.3469387755102041,
+   "recall_partial": 0.5306122448979592,
+   "recall_all": 0.46153846153846156,
+   "recall_k6": 0.14285714285714285,
+   "recall_k12": 0.24489795918367346,
+   "recall_k20": 0.2857142857142857,
+   "recall_k30": 0.3469387755102041,
+   "recall_k40": 0.3469387755102041,
+   "calls": 65,
+   "cost_usd": 0.03016241075,
+   "list_cost_usd": 0.014287644375,
+   "in": 90979,
+   "outt": 5595,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-contradictory-B3-r1",
+   "k": 10,
+   "recall": 0.42857142857142855,
+   "recall_partial": 0.6122448979591837,
+   "recall_all": 0.5076923076923077,
+   "recall_k6": 0.30612244897959184,
+   "recall_k12": 0.42857142857142855,
+   "recall_k20": 0.42857142857142855,
+   "recall_k30": 0.42857142857142855,
+   "recall_k40": 0.42857142857142855,
+   "calls": 65,
+   "cost_usd": 0.0264477945,
+   "list_cost_usd": 0.014096977875,
+   "in": 89622,
+   "outt": 5553,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-contradictory-M1-r1",
+   "k": 10,
+   "recall": 0.5102040816326531,
+   "recall_partial": 0.6326530612244898,
+   "recall_all": 0.6153846153846154,
+   "recall_k6": 0.16326530612244897,
+   "recall_k12": 0.2653061224489796,
+   "recall_k20": 0.42857142857142855,
+   "recall_k30": 0.5102040816326531,
+   "recall_k40": 0.5102040816326531,
+   "calls": 65,
+   "cost_usd": 0.026851906125,
+   "list_cost_usd": 0.014247086875,
+   "in": 90870,
+   "outt": 5545,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-contradictory-M2-r1",
+   "k": 10,
+   "recall": 0.673469387755102,
+   "recall_partial": 0.8163265306122449,
+   "recall_all": 0.7384615384615385,
+   "recall_k6": 0.32653061224489793,
+   "recall_k12": 0.42857142857142855,
+   "recall_k20": 0.5918367346938775,
+   "recall_k30": 0.673469387755102,
+   "recall_k40": 0.673469387755102,
+   "calls": 65,
+   "cost_usd": 0.02887310525,
+   "list_cost_usd": 0.014321648125000001,
+   "in": 91735,
+   "outt": 5485,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-cooperative-B1-r1",
+   "k": 10,
+   "recall": 0.4897959183673469,
+   "recall_partial": 0.6530612244897959,
+   "recall_all": 0.5384615384615384,
+   "recall_k6": 0.1836734693877551,
+   "recall_k12": 0.2857142857142857,
+   "recall_k20": 0.3673469387755102,
+   "recall_k30": 0.4897959183673469,
+   "recall_k40": 0.4897959183673469,
+   "calls": 65,
+   "cost_usd": 0.02607829575,
+   "list_cost_usd": 0.013844686375,
+   "in": 88117,
+   "outt": 5431,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-cooperative-B2-r1",
+   "k": 10,
+   "recall": 0.46938775510204084,
+   "recall_partial": 0.6326530612244898,
+   "recall_all": 0.5846153846153846,
+   "recall_k6": 0.12244897959183673,
+   "recall_k12": 0.20408163265306123,
+   "recall_k20": 0.30612244897959184,
+   "recall_k30": 0.46938775510204084,
+   "recall_k40": 0.46938775510204084,
+   "calls": 65,
+   "cost_usd": 0.02620374925,
+   "list_cost_usd": 0.014129865375,
+   "in": 90019,
+   "outt": 5523,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-cooperative-B3-r1",
+   "k": 10,
+   "recall": 0.42857142857142855,
+   "recall_partial": 0.5714285714285714,
+   "recall_all": 0.5384615384615384,
+   "recall_k6": 0.30612244897959184,
+   "recall_k12": 0.42857142857142855,
+   "recall_k20": 0.42857142857142855,
+   "recall_k30": 0.42857142857142855,
+   "recall_k40": 0.42857142857142855,
+   "calls": 65,
+   "cost_usd": 0.02658303775,
+   "list_cost_usd": 0.014187441625,
+   "in": 90703,
+   "outt": 5473,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-cooperative-M1-r1",
+   "k": 10,
+   "recall": 0.5714285714285714,
+   "recall_partial": 0.7346938775510204,
+   "recall_all": 0.676923076923077,
+   "recall_k6": 0.24489795918367346,
+   "recall_k12": 0.40816326530612246,
+   "recall_k20": 0.4897959183673469,
+   "recall_k30": 0.5714285714285714,
+   "recall_k40": 0.5714285714285714,
+   "calls": 65,
+   "cost_usd": 0.0269689085,
+   "list_cost_usd": 0.01426424375,
+   "in": 91293,
+   "outt": 5480,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-cooperative-M2-r1",
+   "k": 10,
+   "recall": 0.7551020408163265,
+   "recall_partial": 0.8571428571428571,
+   "recall_all": 0.8,
+   "recall_k6": 0.32653061224489793,
+   "recall_k12": 0.5102040816326531,
+   "recall_k20": 0.6326530612244898,
+   "recall_k30": 0.7551020408163265,
+   "recall_k40": 0.7551020408163265,
+   "calls": 65,
+   "cost_usd": 0.026823646625,
+   "list_cost_usd": 0.01416164925,
+   "in": 89659,
+   "outt": 5664,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-vague-B1-r1",
+   "k": 10,
+   "recall": 0.16326530612244897,
+   "recall_partial": 0.3673469387755102,
+   "recall_all": 0.3230769230769231,
+   "recall_k6": 0.02040816326530612,
+   "recall_k12": 0.04081632653061224,
+   "recall_k20": 0.12244897959183673,
+   "recall_k30": 0.16326530612244897,
+   "recall_k40": 0.16326530612244897,
+   "calls": 65,
+   "cost_usd": 0.02758623175,
+   "list_cost_usd": 0.0138378345,
+   "in": 88171,
+   "outt": 5406,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-vague-B2-r1",
+   "k": 10,
+   "recall": 0.12244897959183673,
+   "recall_partial": 0.42857142857142855,
+   "recall_all": 0.3076923076923077,
+   "recall_k6": 0.04081632653061224,
+   "recall_k12": 0.12244897959183673,
+   "recall_k20": 0.12244897959183673,
+   "recall_k30": 0.12244897959183673,
+   "recall_k40": 0.12244897959183673,
+   "calls": 65,
+   "cost_usd": 0.02817065625,
+   "list_cost_usd": 0.01413266575,
+   "in": 90116,
+   "outt": 5506,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-vague-B3-r1",
+   "k": 10,
+   "recall": 0.12244897959183673,
+   "recall_partial": 0.32653061224489793,
+   "recall_all": 0.3230769230769231,
+   "recall_k6": 0.12244897959183673,
+   "recall_k12": 0.12244897959183673,
+   "recall_k20": 0.12244897959183673,
+   "recall_k30": 0.12244897959183673,
+   "recall_k40": 0.12244897959183673,
+   "calls": 65,
+   "cost_usd": 0.02610060375,
+   "list_cost_usd": 0.01424624325,
+   "in": 91865,
+   "outt": 5316,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-vague-M1-r1",
+   "k": 10,
+   "recall": 0.1836734693877551,
+   "recall_partial": 0.3673469387755102,
+   "recall_all": 0.4,
+   "recall_k6": 0.02040816326530612,
+   "recall_k12": 0.10204081632653061,
+   "recall_k20": 0.12244897959183673,
+   "recall_k30": 0.1836734693877551,
+   "recall_k40": 0.1836734693877551,
+   "calls": 65,
+   "cost_usd": 0.027143089125,
+   "list_cost_usd": 0.014200529125,
+   "in": 90940,
+   "outt": 5443,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  },
+  {
+   "run": "dev-03-vague-M2-r1",
+   "k": 10,
+   "recall": 0.24489795918367346,
+   "recall_partial": 0.46938775510204084,
+   "recall_all": 0.4,
+   "recall_k6": 0.02040816326530612,
+   "recall_k12": 0.04081632653061224,
+   "recall_k20": 0.10204081632653061,
+   "recall_k30": 0.24489795918367346,
+   "recall_k40": 0.24489795918367346,
+   "calls": 65,
+   "cost_usd": 0.0274770065,
+   "list_cost_usd": 0.014166525625,
+   "in": 90219,
+   "outt": 5545,
+   "fallback": 0,
+   "failed": 0,
+   "served": [
+    ""
+   ]
+  }
+ ]
+}

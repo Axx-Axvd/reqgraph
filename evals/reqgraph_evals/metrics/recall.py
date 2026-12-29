@@ -21,7 +21,10 @@ from reqgraph.llm.embed import cosine
 from reqgraph.llm.prompts import Prompt, read_prompt
 from reqgraph.sim.scenario import HiddenRequirement
 
-TOP_K = 3
+# 10 candidates, not 3, since 27.12.2026 (evals/validity/candidates-protocol.md): with 3, 15-20% of
+# the matches on the full-list labels of T-608 lay outside the candidates; recall before is not
+# comparable one to one (evals/reports/candidates-2026-12-27.md).
+TOP_K = 10
 FLOOR = 0.5  # a candidate less similar than this is not shown to the judge
 KINDS = ("BR", "UR", "FR", "NFR", "CON")
 

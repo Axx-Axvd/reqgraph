@@ -1,6 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
 scenarios | interview | metrics | matrix | budget | blind | judge-check | label | agreement |
-human | pure | simvalid``."""
+human | pure | simvalid | page``."""
 
 import asyncio
 import json
@@ -352,7 +352,10 @@ def _it_levels(text: str) -> list[int | None]:
 
 @app.command("matrix")
 def matrix_cmd(
-    scenarios: Annotated[str, typer.Option(help="сценарии через запятую")] = ",".join(analyst.DEV),
+    scenarios: Annotated[
+        str | None,
+        typer.Option(help="сценарии через запятую (по умолчанию dev; с --final — только явно)"),
+    ] = None,
     characters: Annotated[str, typer.Option(help="характеры через запятую")] = ",".join(
         interview.CHARACTERS
     ),
@@ -396,18 +399,49 @@ def matrix_cmd(
             dir_okay=False,
         ),
     ] = None,
+    final: Annotated[
+        bool,
+        typer.Option(
+            "--final",
+            help="финальная матрица S6 на test (T-602): только если test-сценарии перечислены "
+            "явно, печать цела и план анализа утверждён и закоммичен",
+        ),
+    ] = False,
+    root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
+    plan: Annotated[Path | None, typer.Option(hidden=True)] = None,
 ) -> None:
     """Прогнать интервью с симулятором и сразу посчитать метрики (pydantic-evals): results-*.csv.
     Новые прогоны не начинаются, когда потрачен --max-usd: каждый пропущенный — строка с причиной.
-    Test-сценарии не запускаются до финальной матрицы (S6)."""
+    Test-сценарии — только с --final (финальная матрица S6, решение автора 27.12): отчёты в
+    reports/final/, проекты в runs/final/, в .md — sha256 печати и плана анализа."""
+    from reqgraph_evals import final as final_locks
     from reqgraph_evals.metrics import harness
 
     if profile is None:
         typer.echo("--profile: укажите профиль моделей (free, cheap, …) явно", err=True)
         raise typer.Exit(2)
-    if any(s.strip().startswith("test") for s in scenarios.split(",")):
-        typer.echo("--scenarios: test-сценарии — только в финальной матрице (S6)", err=True)
-        raise typer.Exit(2)
+    names = [s.strip() for s in (scenarios or "").split(",") if s.strip()]
+    stamp = None
+    if final:
+        plan_path = plan or final_locks.PLAN
+        found = final_locks.problems(names, root=root, plan=plan_path)
+        if found:
+            typer.echo("--final: финальная матрица не запускается:", err=True)
+            for problem in found:
+                typer.echo(f"  {problem}", err=True)
+            raise typer.Exit(2)
+        stamp = final_locks.stamp(root=root, plan=plan_path)
+        typer.echo(stamp.line())
+        if out == REPORTS:
+            out = REPORTS / "final"
+    else:
+        names = names or list(analyst.DEV)
+        if any(s.startswith("test") for s in names):
+            typer.echo(
+                "--scenarios: test-сценарии — только в финальной матрице (S6): флаг --final",
+                err=True,
+            )
+            raise typer.Exit(2)
     if max_usd > MAX_USD and not allow_over_5:
         typer.echo(
             f"--max-usd {max_usd}: больше ${MAX_USD:g} за запуск — только с --allow-over-5 "
@@ -422,9 +456,8 @@ def matrix_cmd(
 
     levels = _it_levels(it_level)
     cases = [
-        harness.RunInputs(s.strip(), c.strip(), m.strip(), r, lvl)  # type: ignore[arg-type]
-        for s in scenarios.split(",")
-        if s.strip()
+        harness.RunInputs(s, c.strip(), m.strip(), r, lvl)  # type: ignore[arg-type]
+        for s in names
         for c in characters.split(",")
         if c.strip()
         for lvl in levels
@@ -432,18 +465,39 @@ def matrix_cmd(
         if m.strip()
         for r in range(1, repeat + 1)
     ]
-    stem = f"results-{date.today().isoformat()}-{profile}{'-' + tag if tag else ''}"
+    suffix = "-final" if final else ""
+    stem = f"results-{date.today().isoformat()}-{profile}{suffix}{'-' + tag if tag else ''}"
     if resume is not None:
         stem = resume.name.removesuffix(".progress.jsonl")
     progress = (resume.parent if resume is not None else out) / f"{stem}.progress.jsonl"
-    runs = REPORTS.parent / "runs" / "matrix" / stem  # B1 reads the M1 runs of the same launch
+    # B1 reads the M1 runs of the same launch; the final matrix keeps its projects apart
+    runs = REPORTS.parent / "runs" / ("final" if final else "matrix") / stem
     task = harness.run_task(
-        profile=profile, max_turns=max_turns, runs=runs, dialogs=out / "dialogs" / stem
+        profile=profile,
+        max_turns=max_turns,
+        runs=runs,
+        dialogs=out / "dialogs" / stem,
+        root=root,
+        final=final,
     )
     results, pairs = asyncio.run(
-        harness.evaluate(cases, task, profile=profile, max_usd=max_usd, progress=progress)
+        harness.evaluate(
+            cases,
+            task,
+            profile=profile,
+            max_usd=max_usd,
+            progress=progress,
+            root=root,
+            final=final,
+        )
     )
     _metrics_out(results, pairs, out, stem)
+    if stamp is not None:
+        report = out / f"{stem}.md"
+        report.write_text(
+            report.read_text(encoding="utf-8").rstrip("\n") + f"\n\n{stamp.line()}\n",
+            encoding="utf-8",
+        )
     skipped = sum(r.error.startswith(harness.LIMIT_SPENT) for r in results)
     spent = sum(r.cost_usd for r in results)
     typer.echo(f"потрачено ${spent:.4f} из ${max_usd:g}; не начато из-за лимита: {skipped}")
@@ -536,14 +590,57 @@ def agreement_cmd(
     typer.echo(text)
 
 
+@app.command("rate")
+def rate_cmd(
+    on: Annotated[
+        str | None, typer.Option("--date", help="дата курса ГГГГ-ММ-ДД; без неё — сегодняшний")
+    ] = None,
+    rate: Annotated[
+        float | None,
+        typer.Option(min=0.0001, help="курс вручную, если www.cbr.ru закрыт (нужна --date)"),
+    ] = None,
+    write: Annotated[bool, typer.Option(help="записать курс в roles.yaml (rub_per_usd)")] = False,
+) -> None:
+    """Курс доллара ЦБ РФ для rub_per_usd в roles.yaml: ставится перед матрицей, по нему
+    рублёвый счёт Polza.ai переводится в доллары (--max-usd, cost_usd в results-*.csv)."""
+    from reqgraph.llm.config import ROLES_YAML
+
+    from reqgraph_evals import cbr
+
+    day = date.fromisoformat(on) if on else None
+    if rate is not None:
+        if day is None:
+            typer.echo("--rate: укажите и --date — день, на который ЦБ установил курс", err=True)
+            raise typer.Exit(2)
+        value = rate
+    else:
+        value, day = cbr.fetch_usd(day)
+    typer.echo(f"курс ЦБ на {day.isoformat()}: {value:g} ₽ за $1")
+    if write:
+        old = cbr.write_rate(ROLES_YAML, value, day)
+        typer.echo(f"{ROLES_YAML}: {old} -> rub_per_usd: {value:g}")
+
+
 @app.command("budget")
 def budget_cmd(
     name: Annotated[str, typer.Argument(help="имя отчёта results-… без .csv в evals/reports")],
+    exact: Annotated[
+        bool,
+        typer.Option(
+            "--exact",
+            help="точные recall_k* из results.csv (прогоны после T-612): разброс, парные "
+            "разности при k=12 и 30, график SVG",
+        ),
+    ] = False,
 ) -> None:
     """recall после k вопросов (T-612) по уже прогнанной матрице, без новых интервью: оценка по
-    сохранённым диалогам и парам судьи; пишет budget-<имя>.csv и .md рядом с отчётом."""
+    сохранённым диалогам и парам судьи; пишет budget-<имя>.csv и .md рядом с отчётом. С --exact —
+    по колонкам recall_k* самого results.csv, плюс budget-<имя>.svg."""
     from reqgraph_evals.metrics import budget
 
+    if exact:
+        _budget_exact(name)
+        return
     try:
         rows = budget.estimate(name, reports=REPORTS)
     except FileNotFoundError as exc:
@@ -552,6 +649,43 @@ def budget_cmd(
     stem = name.removeprefix("results-")
     budget.write(rows, REPORTS / f"budget-{stem}.csv")
     text = budget.markdown(rows)
+    (REPORTS / f"budget-{stem}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+def _budget_exact(name: str) -> None:
+    import csv
+
+    from reqgraph_evals.metrics import budget
+
+    try:
+        rows = budget.exact(name, reports=REPORTS)
+    except FileNotFoundError as exc:
+        typer.echo(f"нет файла: {exc.filename}", err=True)
+        raise typer.Exit(2) from None
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    shared: dict[str, dict[str, object]] = {}
+    pairs = REPORTS / "labels" / f"pairs-{name}.csv"
+    if pairs.exists():
+        in_brief: dict[str, set[str]] = {}
+        for scenario in {r["scenario"] for r in rows}:
+            if scenario.startswith("test"):
+                continue  # a test reference stays sealed: no shared-node table for it
+            hidden = scenario_files.load_scenario(scenario).hidden.requirements
+            ids = {h.id for h in hidden if h.in_brief}
+            in_brief.update({r["run"]: ids for r in rows if r["scenario"] == scenario})
+        with pairs.open(encoding="utf-8") as fh:
+            found = list(csv.DictReader(fh))
+        matched = {r["run"]: r["matched"] for r in rows if r["run"] in in_brief}
+        shared = budget.shared_matches(found, in_brief=in_brief, matched=matched)
+    stem = name.removeprefix("results-")
+    budget.exact_csv(rows, REPORTS / f"budget-{stem}.csv", shared=shared)
+    (REPORTS / f"budget-{stem}.svg").write_text(budget.exact_chart(rows), encoding="utf-8")
+    text = budget.exact_markdown(
+        name, rows, shared=shared, failed=budget.failed(name, reports=REPORTS)
+    )
     (REPORTS / f"budget-{stem}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 
@@ -819,6 +953,50 @@ def judge_agree_cmd(
     typer.echo(text)
 
 
+@app.command("matrix-rescore")
+def matrix_rescore_cmd(
+    progress: Annotated[
+        Path,
+        typer.Argument(
+            help="файл запуска reports/results-*.progress.jsonl", exists=True, dir_okay=False
+        ),
+    ],
+    match: Annotated[
+        str, typer.Option(help="часть текста ошибки подсчёта, например имя модели эмбеддингов")
+    ],
+    profile: Annotated[str | None, typer.Option(help="профиль: судья и эмбеддинги")] = None,
+    final: Annotated[
+        bool, typer.Option("--final", help="запуск финальной матрицы (те же замки, что у matrix)")
+    ] = False,
+) -> None:
+    """Пересчитать метрики случаев, где интервью прошло, а подсчёт упал (решение автора 24.12):
+    судья и эмбеддинги — заново по сохранённому проекту, без нового интервью. Строка случая
+    дописывается в progress (rescored = true), results-*.csv, .md и пары пишутся заново из него."""
+    from reqgraph_evals import final as final_locks
+    from reqgraph_evals.metrics import harness
+
+    if profile is None:
+        typer.echo("--profile: укажите профиль моделей (free, cheap, …) явно", err=True)
+        raise typer.Exit(2)
+    stem = progress.name.removesuffix(".progress.jsonl")
+    if final:
+        test = sorted({r.scenario for r, _ in harness._read_progress(progress).values()})
+        found = final_locks.problems(test)
+        if found:
+            typer.echo("--final: пересчёт не запускается:", err=True)
+            for problem in found:
+                typer.echo(f"  {problem}", err=True)
+            raise typer.Exit(2)
+    runs = REPORTS.parent / "runs" / ("final" if final else "matrix") / stem
+    done = asyncio.run(harness.rescore(progress, runs, match=match, profile=profile, final=final))
+    saved = harness._read_progress(progress)
+    results = [r for r, _ in saved.values()]
+    pairs = [p for _, case_pairs in saved.values() for p in case_pairs]
+    _metrics_out(results, pairs, progress.parent, stem)
+    left = sum(match in r.error for r in results)
+    typer.echo(f"пересчитано: {len(done)}; с той же ошибкой осталось: {left}")
+
+
 @app.command("archive")
 def archive_cmd(
     name: Annotated[str, typer.Argument(help="имя запуска: results-… без .csv")],
@@ -904,6 +1082,55 @@ def stats_compare_cmd(
     if name:
         stats.write(stats.as_rows(out), REPORTS / f"stats-{name}.csv")
         (REPORTS / f"stats-{name}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
+@stats_app.command("correct")
+def stats_correct_cmd(
+    results: ResultFiles,
+    test: Annotated[
+        list[str],
+        typer.Option(help="гипотеза:метрика:a:b, можно несколько, например H1a:recall_k12:M2:B3"),
+    ],
+    key: Annotated[
+        Path,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="ключ проверки судьи T-608 (code, method, judge); лежит вне git",
+        ),
+    ],
+    labels: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="разметка автора (code, level)")
+    ] = Path("evals/validity/judge/labels-alexey.csv"),
+    name: Annotated[str, typer.Option(help="имя отчёта: correction-<имя>.csv и .md")] = "",
+    failed: Annotated[str, typer.Option(help="zero (план, раздел 4) или drop")] = "zero",
+) -> None:
+    """recall с поправкой Рогана — Гладена на ошибку судьи (протокол T-608, решение автора 27.12):
+    сырая разница, с общими Se и Sp и с Se и Sp каждого метода, интервалы бутстрепа."""
+    from reqgraph_evals.metrics import correction, stats
+
+    if failed not in ("zero", "drop"):
+        typer.echo("--failed: zero или drop", err=True)
+        raise typer.Exit(2)
+    chosen = stats.select(results, failed=failed)  # type: ignore[arg-type]
+    items = correction.read_labels(labels, key)
+    out = []
+    try:
+        for hypothesis, metric, a, b in _tests(test):
+            out.append((hypothesis, correction.compare(chosen.rows, items, metric, a, b)))
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    text = correction.markdown(
+        out, items, source=", ".join(p.name for p in results), labels=labels.as_posix()
+    ) + stats.selection_markdown(chosen, failed=failed)
+    if name:
+        stats.write(
+            [{"hypothesis": h, **stats.as_rows([c])[0]} for h, c in out],
+            REPORTS / f"correction-{name}.csv",
+        )
+        (REPORTS / f"correction-{name}.md").write_text(text, encoding="utf-8")
     typer.echo(text)
 
 
@@ -1248,3 +1475,76 @@ def simvalid_extra_cmd(
     from reqgraph_evals import simvalid
 
     typer.echo(json.dumps(simvalid.extra_facts(marks, key), ensure_ascii=False, indent=2))
+
+
+page_app = typer.Typer(
+    no_args_is_help=True,
+    help="Страницы ручной разметки вместо терминала: одна карточка за раз, ответы сохраняются "
+    "сами, файл — тот же CSV, что читают команды подсчёта.",
+)
+app.add_typer(page_app, name="page")
+
+
+def _write_page(out: Path, text: str) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    typer.echo(f"страница -> {out}")
+
+
+@page_app.command("judge")
+def page_judge_cmd(
+    package: Annotated[
+        Path, typer.Argument(help="папка пакета judge-check: judge или judge-full", file_okay=False)
+    ],
+    out: Annotated[
+        Path | None, typer.Option(help="файл страницы; по умолчанию page.html в пакете")
+    ] = None,
+) -> None:
+    """T-608: пакет судьи как страница; файл ответов — labels-<имя>.csv для judge-check agree."""
+    from reqgraph_evals import labelpage
+
+    _write_page(out or package / "page.html", labelpage.judge_page(package))
+
+
+@page_app.command("extra")
+def page_extra_cmd(
+    sheet: Annotated[Path, typer.Argument(help="extra-sheet.csv", exists=True)] = SIMVALID
+    / "extra-sheet.csv",
+    out: Annotated[Path, typer.Option(help="файл страницы")] = SIMVALID / "extra-page.html",
+) -> None:
+    """T-609: слепой лист лишних фактов как страница; файл — extra-<имя>.csv для simvalid extra."""
+    from reqgraph_evals import labelpage
+
+    _write_page(out, labelpage.extra_page(sheet))
+
+
+@page_app.command("groups")
+def page_groups_cmd(
+    out: Annotated[Path, typer.Option(help="файл страницы (не в репозиторий для test)")],
+    scenarios: Annotated[
+        str, typer.Argument(help="сценарии через запятую; test — все test-сценарии")
+    ] = "test",
+    root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
+) -> None:
+    """T-308: «типовое / уникальное» для требований без метки. Для test страницу собирает только
+    задача labelling-pages в GitHub Actions: тексты видит один автор."""
+    from reqgraph_evals import labelpage
+
+    ids = (
+        scenario_files.scenario_ids(split="test")
+        if scenarios == "test"
+        else [s.strip() for s in scenarios.split(",") if s.strip()]
+    )
+    _write_page(out, labelpage.groups_page(ids, root=root))
+
+
+@page_app.command("groups-apply")
+def page_groups_apply_cmd(
+    answers: Annotated[Path, typer.Argument(help="groups-<имя>.csv со страницы", exists=True)],
+    root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
+) -> None:
+    """Записать ответы страницы в hidden.yaml; печатает только числа, тексты не показывает."""
+    from reqgraph_evals import labelpage
+
+    done = labelpage.apply_groups(answers, root=root)
+    typer.echo(f"записано: типовых {done['typical']}, уникальных {done['unique']}")

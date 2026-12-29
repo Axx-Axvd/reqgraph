@@ -78,6 +78,19 @@ async def test_recall_counts_judged_matches_told_by_the_client() -> None:
     assert {p.found_id for p in result.pairs if p.judge} == {"FR-001", "FR-002"}
 
 
+async def test_recall_shows_the_judge_up_to_ten_candidates() -> None:
+    """The selection of candidates-protocol.md (27.12): 10 closest, similarity >= 0.5."""
+    found = [Found(f"FR-{i:03d}", f"Отмена записи, вариант {i}", False) for i in range(1, 13)]
+    shown: list[int] = []
+
+    async def judge(reference_text: str, candidates: list[str]) -> Verdict:
+        shown.append(len(candidates))
+        return Verdict(matches=[])
+
+    await recall([hidden(1, "Отмена записи.")], found, embed=by_words, judge=judge)
+    assert shown == [10]
+
+
 def test_recall_by_group_counts_typical_and_unique_apart() -> None:
     """T-308: the share found of each group, over hidden requirements outside the brief."""
     from reqgraph_evals.metrics.recall import by_group
