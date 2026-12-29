@@ -25,3 +25,8 @@ requirements:
   - {id: H-023, kind: NFR, area: nfr, priority: should, statement: "Сервис доступен 99% времени, особенно утром с 7 до 10.", reveal: "доступность"}
   - {id: H-024, kind: NFR, area: nfr, priority: must, statement: "Оплата проходит на странице банка, данные карт не хранятся.", reveal: "безопасность оплаты"}
   - {id: H-025, kind: CON, area: constraints, priority: should, statement: "Бюджет — до 150 тысяч рублей, лучше взять готовый сервис, чем писать всё с нуля.", reveal: "бюджет"}
+  - {id: H-026, kind: FR, area: data, priority: should, statement: "Каждое списание и возврат занятия по абонементу сохраняется с датой и тем, кто его сделал, чтобы можно было разобраться в споре.", reveal: "история списаний", source: "PURE:2007-puget-sound#3.5.3"}
+  - {id: H-027, kind: FR, area: scenarios, priority: could, statement: "Клиент может подключиться к занятию из дома по видеотрансляции и видеть преподавателя.", reveal: "онлайн-занятия", source: "PURE:2008-virtual-ed#3.2"}
+  - {id: H-028, kind: FR, area: scenarios, priority: should, statement: "Клиент сам меняет в личном кабинете имя, телефон и пароль.", reveal: "личный кабинет", source: "PURE:2008-virtual-ed#3.3"}
+  - {id: H-029, kind: NFR, area: nfr, priority: must, statement: "Историю посещений клиента видят только он сам, владелица и администратор.", reveal: "кто видит посещения", source: "PURE:2007-puget-sound#3.5.2"}
+  - {id: H-030, kind: CON, area: constraints, priority: should, statement: "Своего программиста у студии нет: сервис должен работать без доработок, обновления — на стороне поставщика.", reveal: "кто обслуживает сервис", source: "PURE:2007-puget-sound#4.4.1"}

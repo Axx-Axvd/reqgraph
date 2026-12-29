@@ -25,3 +25,8 @@ requirements:
   - {id: H-023, kind: NFR, area: nfr, priority: should, statement: "Отметка товара при сборке занимает меньше секунды.", reveal: "скорость работы"}
   - {id: H-024, kind: NFR, area: nfr, priority: must, statement: "Резервная копия данных делается каждый день.", reveal: "надёжность"}
   - {id: H-025, kind: CON, area: constraints, priority: should, statement: "Программа стоит не больше 3000 рублей в месяц — облачный сервис по подписке.", reveal: "бюджет"}
+  - {id: H-026, kind: FR, area: rules, priority: should, statement: "Если остаток уменьшают вручную, кладовщик выбирает причину: брак, потеря, ошибка учёта или другая с комментарием.", reveal: "ручная правка остатков", source: "PURE:2009-inventory-2.0#3.6.6.2.2"}
+  - {id: H-027, kind: FR, area: scenarios, priority: should, statement: "Поставщик подтверждает заказ полностью, частично или отказывает, и владелец видит, когда ждать поставку.", reveal: "ответ поставщика на заказ", source: "PURE:2004-e-procurement#4.5"}
+  - {id: H-028, kind: FR, area: integrations, priority: could, statement: "Прайс-лист поставщика загружается из файла, и в заказе поставщику цены подставляются сами.", reveal: "прайс-листы поставщиков", source: "PURE:2004-e-procurement#4.1"}
+  - {id: H-029, kind: FR, area: rules, priority: could, statement: "Игры, которые лежат на складе дольше 6 месяцев, попадают в список залежавшихся, и владелец решает, уценить ли их.", reveal: "залежавшийся товар", source: "PURE:2009-inventory-2.0#4.1.7"}
+  - {id: H-030, kind: FR, area: scenarios, priority: should, statement: "Владелец смотрит продажи по категориям игр за выбранный период и сравнивает их с прошлым периодом.", reveal: "отчёты о продажах", source: "PURE:2009-inventory-2.0#3.11"}

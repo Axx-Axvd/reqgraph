@@ -40,3 +40,8 @@ requirements:
   - {id: H-038, kind: NFR, area: nfr, priority: should, statement: "Приложение работает на iOS 15 и Android 9 и новее.", reveal: "телефоны клиентов"}
   - {id: H-039, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Используются уже установленные турникеты, менять их не будем.", reveal: "ограничения по оборудованию"}
   - {id: H-040, kind: CON, area: constraints, priority: should, statement: "Запуск — к 1 сентября, бюджет — 1,2 млн рублей.", reveal: "сроки и бюджет"}
+  - {id: H-041, kind: FR, area: scenarios, priority: should, statement: "Клиент пишет своему тренеру в чат приложения и видит, в сети ли тренер.", reveal: "связь с тренером", source: "PURE:2008-virtual-ed#3.1"}
+  - {id: H-042, kind: FR, area: scenarios, priority: should, statement: "Клиент выбирает, получать уведомления по SMS или push, и может отписаться от любых из них.", reveal: "настройка уведомлений", source: "PURE:2007-puget-sound#3.7.1"}
+  - {id: H-043, kind: FR, area: data, priority: should, statement: "После персональной тренировки тренер записывает клиенту результат и комментарий, у записи хранится время последней правки.", reveal: "результаты тренировок", source: "PURE:2007-puget-sound#3.5.1"}
+  - {id: H-044, kind: NFR, area: nfr, priority: must, statement: "Данные клуба копируются каждую ночь, после сбоя они восстанавливаются не дольше чем за 6 часов.", reveal: "резервные копии", source: "PURE:2007-puget-sound#4.2.1"}
+  - {id: H-045, kind: CON, area: constraints, priority: should, statement: "Обновления системы ставятся ночью, когда клуб закрыт, чтобы не останавливать вход и запись.", reveal: "когда обновлять систему", source: "PURE:2008-virtual-ed#2.5"}

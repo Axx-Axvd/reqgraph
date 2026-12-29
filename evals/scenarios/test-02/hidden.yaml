@@ -6,12 +6,12 @@ requirements:
   - {id: H-004, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Жилец в личном кабинете передаёт показания, оставляет заявки и читает объявления.", reveal: "что делает жилец"}
   - {id: H-005, kind: UR, area: stakeholders, priority: must, statement: "Диспетчер распределяет заявки между мастерами и подрядчиками.", reveal: "работа диспетчера"}
   - {id: H-006, kind: UR, area: stakeholders, priority: should, statement: "Подрядчик видит только заявки по своему виду работ.", reveal: "подрядчики"}
-  - {id: H-007, kind: UR, area: stakeholders, priority: should, in_brief: true, statement: "Управляющий домом публикует объявления для своих домов.", reveal: "кто пишет объявления"}
-  - {id: H-008, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Жилец передаёт показания счётчиков воды и электричества.", reveal: "передача показаний"}
+  - {id: H-007, kind: UR, area: stakeholders, priority: should, in_brief: true, statement: "Управляющий домом сам публикует объявления.", reveal: "кто пишет объявления"}
+  - {id: H-008, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Жилец передаёт показания счётчиков.", reveal: "передача показаний"}
   - {id: H-009, kind: FR, area: scenarios, priority: must, statement: "Жилец регистрируется в кабинете по номеру лицевого счёта и коду из квитанции.", reveal: "регистрация жильца"}
   - {id: H-010, kind: FR, area: scenarios, priority: must, statement: "Жилец оставляет заявку с фото и выбирает удобное окно визита мастера.", reveal: "как оставить заявку"}
   - {id: H-011, kind: FR, area: scenarios, priority: should, statement: "Жилец следит за статусом заявки и после выполнения оценивает работу от 1 до 5.", reveal: "статус и оценка заявки"}
-  - {id: H-012, kind: FR, area: scenarios, priority: should, statement: "Объявление публикуется для одного или нескольких домов, и жильцы этих домов получают уведомление.", reveal: "рассылка объявлений"}
+  - {id: H-012, kind: FR, area: scenarios, priority: should, statement: "Управляющий публикует объявление для одного или нескольких своих домов, и жильцы этих домов получают уведомление.", reveal: "рассылка объявлений"}
   - {id: H-013, kind: FR, area: scenarios, priority: could, statement: "Жилец видит историю своих показаний и начислений за 12 месяцев.", reveal: "история показаний и начислений"}
   - {id: H-014, kind: FR, area: scenarios, priority: should, statement: "Диспетчер видит заявки на карте района и фильтрует их по дому, типу и сроку.", reveal: "как диспетчер видит заявки"}
   - {id: H-015, kind: FR, area: scenarios, priority: could, statement: "Жилец записывается на приём к управляющему в офисе на свободное время.", reveal: "приём в офисе"}
@@ -22,7 +22,7 @@ requirements:
   - {id: H-020, kind: FR, area: exceptions, priority: should, statement: "О плановом отключении воды или света жильцы затронутых домов узнают за 3 дня.", reveal: "плановые отключения"}
   - {id: H-021, kind: FR, area: exceptions, priority: could, statement: "Когда в квартире меняется собственник, прежний теряет доступ к лицевому счёту после регистрации нового.", reveal: "смена собственника"}
   - {id: H-022, kind: FR, area: data, priority: must, statement: "О лицевом счёте хранятся номер, адрес, площадь, число проживающих и собственники.", reveal: "данные лицевого счёта"}
-  - {id: H-023, kind: FR, area: data, priority: must, statement: "О счётчике хранятся тип, заводской номер, дата поверки и история показаний.", reveal: "данные о счётчиках"}
+  - {id: H-023, kind: FR, area: data, priority: must, statement: "О счётчике воды или электричества хранятся тип, заводской номер, дата поверки и история показаний.", reveal: "данные о счётчиках"}
   - {id: H-024, kind: FR, area: data, priority: must, statement: "Заявка хранит тип, описание, фото, дом и квартиру, исполнителя, сроки, статус и оценку жильца.", reveal: "данные заявки"}
   - {id: H-025, kind: FR, area: data, priority: should, statement: "Объявление хранит текст, дома, срок показа и автора.", reveal: "данные объявлений"}
   - {id: H-026, kind: FR, area: data, priority: should, statement: "О подрядчике хранятся название, договор, виды работ и контакты.", reveal: "данные о подрядчиках"}
@@ -40,3 +40,8 @@ requirements:
   - {id: H-038, kind: NFR, area: nfr, priority: should, statement: "Кабинет работает в браузерах телефонов и компьютеров без установки приложения.", reveal: "устройства"}
   - {id: H-039, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Персональные данные жильцов хранятся в России.", reveal: "где хранить данные"}
   - {id: H-040, kind: CON, area: constraints, priority: should, statement: "Бюджет — до 900 тысяч рублей, запуск — через 4 месяца.", reveal: "бюджет и сроки"}
+  - {id: H-041, kind: FR, area: exceptions, priority: should, statement: "Если жилец 3 месяца подряд передаёт нулевой расход по счётчику, квартира попадает в список на проверку контролёром.", reveal: "нулевые показания", source: "PURE:2007-water-use#RW10"}
+  - {id: H-042, kind: UR, area: stakeholders, priority: should, statement: "Управляющий домом видит список квартир своего дома, которые не передавали показания 3 месяца подряд.", reveal: "кто не передаёт показания", source: "PURE:2007-water-use#RW34"}
+  - {id: H-043, kind: FR, area: rules, priority: should, statement: "Квартире без счётчика расход начисляется по нормативу на число проживающих, и в кабинете ей не предлагают передавать показания.", reveal: "квартиры без счётчиков", source: "PURE:2007-water-use#EW19"}
+  - {id: H-044, kind: FR, area: data, priority: could, statement: "Лицевой счёт выбывшего жильца уходит в архив: в работе его не видно, но управляющий находит его историю и может восстановить счёт.", reveal: "закрытые лицевые счета", source: "PURE:2005-pontis#17.4"}
+  - {id: H-045, kind: NFR, area: nfr, priority: should, statement: "Каждый вход и выход сотрудников записывается, и администратор видит этот журнал.", reveal: "журнал входов сотрудников", source: "PURE:2005-pontis#21.3"}

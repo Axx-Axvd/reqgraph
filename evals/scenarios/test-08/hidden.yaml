@@ -40,3 +40,8 @@ requirements:
   - {id: H-038, kind: NFR, area: nfr, priority: should, statement: "Сайт работает на русском и английском.", reveal: "языки"}
   - {id: H-039, kind: CON, area: constraints, priority: must, statement: "Иностранные гости ставятся на миграционный учёт в течение суток.", reveal: "миграционный учёт"}
   - {id: H-040, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Данные гостей хранятся в России.", reveal: "где хранить данные"}
+  - {id: H-041, kind: FR, area: scenarios, priority: should, statement: "Заявка компании на конференц-зал не бронирует его сразу: она ждёт, пока менеджер мероприятий её подтвердит или отклонит.", reveal: "заявка на конференц-зал", source: "PURE:0000-inventory#5.5.2"}
+  - {id: H-042, kind: FR, area: scenarios, priority: should, statement: "Подтверждённые мероприятия попадают в список подготовки для персонала: дата, рассадка, техника и кофе-брейки.", reveal: "подготовка мероприятия", source: "PURE:0000-inventory#5.8.3"}
+  - {id: H-043, kind: FR, area: exceptions, priority: should, statement: "Гость пишет о неисправности в номере своими словами с телефона, и заявка сразу приходит в техническую службу.", reveal: "неисправность в номере", source: "PURE:0000-inventory#CRQ.UC"}
+  - {id: H-044, kind: FR, area: data, priority: should, statement: "Каждая скидка, отмена и правка брони или счёта записывается в журнал: кто, когда и что изменил; журнал видит только администратор.", reveal: "журнал изменений", source: "PURE:0000-inventory#4.5"}
+  - {id: H-045, kind: NFR, area: nfr, priority: should, statement: "Новый портье осваивает систему за одну смену: летом у нас много сезонных сотрудников.", reveal: "обучение персонала", source: "PURE:0000-inventory#6.1"}

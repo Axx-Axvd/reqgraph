@@ -4,14 +4,14 @@ requirements:
   - {id: H-002, kind: BR, area: goals, priority: should, statement: "Выручка от платных услуг жильцам должна вырасти на 30% за год.", reveal: "цели проекта, платные услуги"}
   - {id: H-003, kind: BR, area: goals, priority: should, statement: "Электронные общие собрания должны набирать кворум в 70% случаев.", reveal: "цели проекта, собрания"}
   - {id: H-004, kind: BR, area: goals, priority: should, statement: "Затраты на колл-центр должны снизиться на 25% за год.", reveal: "цели проекта, колл-центр"}
-  - {id: H-005, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Жилец пользуется личным кабинетом с телефона.", reveal: "что делает жилец"}
+  - {id: H-005, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Жилец пользуется системой с телефона.", reveal: "что делает жилец"}
   - {id: H-006, kind: UR, area: stakeholders, priority: must, statement: "Оператор колл-центра создаёт заявки и видит историю обращений жильца.", reveal: "работа колл-центра"}
   - {id: H-007, kind: UR, area: stakeholders, priority: must, statement: "Мастер получает заявки в мобильном приложении и отмечает время прибытия и окончания работ.", reveal: "работа мастера"}
   - {id: H-008, kind: UR, area: stakeholders, priority: should, statement: "Инициатор собрания — управляющий или собственник — создаёт собрание и вопросы для голосования.", reveal: "кто проводит собрания"}
   - {id: H-009, kind: UR, area: stakeholders, priority: should, statement: "Охранник на въезде проверяет гостевые пропуска.", reveal: "охрана двора"}
   - {id: H-010, kind: UR, area: stakeholders, priority: should, statement: "Руководство видит сводные показатели по районам.", reveal: "отчёты для руководства"}
   - {id: H-011, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Жилец оставляет заявку и следит за её статусом.", reveal: "заявки жильцов"}
-  - {id: H-012, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Жилец заказывает платную услугу и оплачивает её онлайн.", reveal: "платные услуги"}
+  - {id: H-012, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Жилец заказывает платную услугу и оплачивает её.", reveal: "платные услуги"}
   - {id: H-013, kind: FR, area: scenarios, priority: should, statement: "Перед заказом платной услуги жилец видит фиксированную цену из прайса или получает смету от мастера.", reveal: "цена платной услуги"}
   - {id: H-014, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Собственники голосуют на общем собрании электронно.", reveal: "электронное собрание"}
   - {id: H-015, kind: FR, area: scenarios, priority: must, statement: "Собственник голосует по каждому вопросу «за», «против» или «воздержался» и подтверждает голос кодом из SMS.", reveal: "как голосовать"}
@@ -60,3 +60,8 @@ requirements:
   - {id: H-058, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Электронные общие собрания проводятся по правилам Жилищного кодекса.", reveal: "законы о собраниях"}
   - {id: H-059, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Персональные данные хранятся в России.", reveal: "где хранить данные"}
   - {id: H-060, kind: CON, area: constraints, priority: should, statement: "Внедрение идёт поэтапно за 9 месяцев, бюджет — 6 млн рублей.", reveal: "бюджет и сроки"}
+  - {id: H-061, kind: FR, area: scenarios, priority: should, statement: "При весеннем и осеннем осмотре дома инженер видит прошлый осмотр рядом с новым, и изменения в состоянии дома выделены.", reveal: "осмотры домов", source: "PURE:2005-pontis#6.21"}
+  - {id: H-062, kind: FR, area: rules, priority: should, statement: "Расходы на текущий ремонт дома за год сравниваются с утверждённым планом, и начальник участка получает предупреждение, если план превышен.", reveal: "план текущего ремонта", source: "PURE:2005-pontis#14.7"}
+  - {id: H-063, kind: UR, area: stakeholders, priority: should, statement: "Начальник участка и его мастера видят и меняют заявки только по домам своего участка.", reveal: "доступ по участкам", source: "PURE:2005-pontis#20.4"}
+  - {id: H-064, kind: FR, area: scenarios, priority: could, statement: "Руководство сравнивает расход воды на одного жильца по дому со средним по району и видит дома, где он выше среднего больше чем на 20%.", reveal: "перерасход воды по домам", source: "PURE:2007-water-use#RW49"}
+  - {id: H-065, kind: FR, area: data, priority: should, statement: "У квартиры хранится история собственников с датами владения, чтобы долги и голоса относились к тому, кто владел квартирой в тот период.", reveal: "история собственников", source: "PURE:2007-water-use#EW14"}

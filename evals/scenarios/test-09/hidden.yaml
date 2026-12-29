@@ -5,12 +5,12 @@ requirements:
   - {id: H-003, kind: BR, area: goals, priority: should, statement: "Доля повторных гостей через два года — 35%.", reveal: "цели, повторные гости"}
   - {id: H-004, kind: BR, area: goals, priority: could, statement: "Затраты на обработку броней снижаются на 40%.", reveal: "цели, затраты"}
   - {id: H-005, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Гость бронирует проживание и активности на любой базе сети.", reveal: "что делает гость"}
-  - {id: H-006, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Инструктор ведёт расписание активностей и список участников.", reveal: "работа инструктора"}
+  - {id: H-006, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Инструктор видит расписание активностей и список участников.", reveal: "работа инструктора"}
   - {id: H-007, kind: UR, area: stakeholders, priority: should, statement: "Сотрудник проката выдаёт и принимает снаряжение.", reveal: "прокат"}
   - {id: H-008, kind: UR, area: stakeholders, priority: should, statement: "Вожатый детского лагеря отмечает детей на мероприятиях.", reveal: "работа вожатого"}
   - {id: H-009, kind: UR, area: stakeholders, priority: should, statement: "Турагентство бронирует места для своих клиентов со скидкой.", reveal: "турагентства"}
   - {id: H-010, kind: UR, area: stakeholders, priority: should, statement: "Директор сети видит загрузку и выручку по базам.", reveal: "отчёты руководству"}
-  - {id: H-011, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Гость бронирует домик или номер на выбранной базе.", reveal: "бронирование проживания"}
+  - {id: H-011, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Гость бронирует проживание на выбранной базе.", reveal: "бронирование проживания"}
   - {id: H-012, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Гость записывается на сплав, конную прогулку или экскурсию.", reveal: "запись на активности"}
   - {id: H-013, kind: FR, area: scenarios, priority: should, statement: "Гость покупает готовый тур: проживание, питание и активности одним пакетом.", reveal: "готовые туры"}
   - {id: H-014, kind: FR, area: scenarios, priority: should, statement: "Гость бронирует снаряжение — байдарку, велосипед, лыжи — на нужное время.", reveal: "бронирование снаряжения"}
@@ -60,3 +60,8 @@ requirements:
   - {id: H-058, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Детский лагерь работает по санитарным правилам и с лицензией на медицинскую деятельность.", reveal: "требования к лагерю"}
   - {id: H-059, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Персональные данные гостей и детей хранятся в России.", reveal: "где хранить данные"}
   - {id: H-060, kind: CON, area: constraints, priority: should, statement: "Первая очередь — к летнему сезону через 7 месяцев, бюджет — 10 млн рублей.", reveal: "бюджет и сроки"}
+  - {id: H-061, kind: FR, area: stakeholders, priority: must, statement: "Управляющий базы распоряжается бронями, ценами и снаряжением только своей базы, а директор сети — всеми базами.", reveal: "права управляющих баз", source: "PURE:0000-inventory#4.3"}
+  - {id: H-062, kind: FR, area: rules, priority: should, statement: "Снаряжение передают с одной базы на другую только с согласия управляющих обеих баз, а перемещение внутри базы отмечают без согласования.", reveal: "передача снаряжения между базами", source: "PURE:0000-inventory#5.1.2"}
+  - {id: H-063, kind: FR, area: data, priority: should, statement: "Байдарка выдаётся комплектом с вёслами и жилетами: у комплекта свой номер, но состояние каждой вещи в нём отмечается отдельно.", reveal: "комплекты снаряжения", source: "PURE:0000-inventory#4.1"}
+  - {id: H-064, kind: FR, area: scenarios, priority: should, statement: "Когда управляющий подтвердил или отклонил заявку агентства на места сверх квоты, агентство сразу получает письмо с решением.", reveal: "места сверх квоты", source: "PURE:0000-inventory#5.8.2"}
+  - {id: H-065, kind: FR, area: scenarios, priority: could, statement: "Директор смотрит отчёт по снаряжению каждой базы: сколько единиц, в каком состоянии и сколько в ремонте, с отбором и сортировкой.", reveal: "отчёт по снаряжению", source: "PURE:0000-inventory#5.11.1"}
