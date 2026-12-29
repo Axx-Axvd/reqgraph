@@ -16,6 +16,7 @@ from reqgraph_evals import scenario as scenario_files
 if TYPE_CHECKING:
     from reqgraph.sim.stakeholder import Character
 
+    from reqgraph_evals import cbr
     from reqgraph_evals import human as human_session
     from reqgraph_evals.metrics import harness
 
@@ -407,6 +408,18 @@ def matrix_cmd(
             "явно, печать цела и план анализа утверждён и закоммичен",
         ),
     ] = False,
+    rub_per_usd: Annotated[
+        str | None,
+        typer.Option(
+            "--rub-per-usd",
+            help="курс рубля для счёта Polza.ai: cbr — курс ЦБ на сегодня с www.cbr.ru (по "
+            "умолчанию с --final), roles — из roles.yaml (по умолчанию без --final), число — курс "
+            "ЦБ вручную с --rate-date; roles.yaml не меняется, курс — в results.csv и .md",
+        ),
+    ] = None,
+    rate_date: Annotated[
+        str | None, typer.Option(help="день курса ГГГГ-ММ-ДД (для курса вручную или cbr на дату)")
+    ] = None,
     root: Annotated[Path, typer.Option(hidden=True)] = scenario_files.SCENARIOS,
     plan: Annotated[Path | None, typer.Option(hidden=True)] = None,
 ) -> None:
@@ -470,6 +483,8 @@ def matrix_cmd(
     if resume is not None:
         stem = resume.name.removesuffix(".progress.jsonl")
     progress = (resume.parent if resume is not None else out) / f"{stem}.progress.jsonl"
+    rate = _launch_rate(rub_per_usd, rate_date, final=final, progress=progress, resume=resume)
+    typer.echo(rate.line(max_usd))
     # B1 reads the M1 runs of the same launch; the final matrix keeps its projects apart
     runs = REPORTS.parent / "runs" / ("final" if final else "matrix") / stem
     task = harness.run_task(
@@ -491,16 +506,46 @@ def matrix_cmd(
             final=final,
         )
     )
+    for result in results:
+        result.rub_per_usd, result.rate_source = rate.rub_per_usd, rate.label()
     _metrics_out(results, pairs, out, stem)
-    if stamp is not None:
-        report = out / f"{stem}.md"
-        report.write_text(
-            report.read_text(encoding="utf-8").rstrip("\n") + f"\n\n{stamp.line()}\n",
-            encoding="utf-8",
-        )
+    report = out / f"{stem}.md"
+    tail = [rate.line(max_usd)] + ([stamp.line()] if stamp is not None else [])
+    report.write_text(
+        report.read_text(encoding="utf-8").rstrip("\n") + "\n\n" + "\n\n".join(tail) + "\n",
+        encoding="utf-8",
+    )
     skipped = sum(r.error.startswith(harness.LIMIT_SPENT) for r in results)
     spent = sum(r.cost_usd for r in results)
     typer.echo(f"потрачено ${spent:.4f} из ${max_usd:g}; не начато из-за лимита: {skipped}")
+
+
+def _launch_rate(
+    choice: str | None, on: str | None, *, final: bool, progress: Path, resume: Path | None
+) -> "cbr.Rate":
+    """The launch's rouble rate (T-602): a launch that goes on with saved cases (--resume, or the
+    same name on the same day) keeps the rate it started with."""
+    from reqgraph.llm.config import load_roles
+
+    from reqgraph_evals import cbr
+
+    kept = cbr.sidecar(progress)
+    if kept.is_file() and (resume is not None or progress.is_file()):
+        rate = cbr.load(kept)
+        if choice is not None or on is not None:
+            typer.echo(f"курс продолжаемого запуска — из {kept.name}, --rub-per-usd не учитывается")
+    else:
+        try:
+            day = date.fromisoformat(on) if on else None
+            rate = cbr.launch_rate(
+                choice, day=day, final=final, roles_rate=load_roles().rub_per_usd
+            )
+        except ValueError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(2) from exc
+        cbr.save(rate, kept)
+    cbr.apply(rate)
+    return rate
 
 
 @app.command("groups")

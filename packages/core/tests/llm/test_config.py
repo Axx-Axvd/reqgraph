@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from reqgraph.llm.config import ConfigError, Step, load_roles
+from reqgraph.llm.config import ROLES_YAML, ConfigError, Step, load_roles
 
 ROLES = ["interviewer", "analyst", "modeler", "standards", "reviewer", "stakeholder", "judge"]
 
@@ -222,3 +222,15 @@ def test_a_rouble_bill_without_a_rate_is_rejected() -> None:
     assert data["providers"]["polza"]["billed"] == {"field": "cost_rub", "currency": "RUB"}
     with pytest.raises(ValidationError, match="rub_per_usd"):
         RolesConfig.model_validate(data)
+
+
+def test_the_launch_rate_replaces_rub_per_usd_without_touching_roles_yaml(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = ROLES_YAML.read_bytes()
+    monkeypatch.setenv("REQGRAPH_RUB_PER_USD", "95.5")
+    assert load_roles().rub_per_usd == pytest.approx(95.5)
+    assert ROLES_YAML.read_bytes() == before
+    monkeypatch.setenv("REQGRAPH_RUB_PER_USD", "0")
+    with pytest.raises(ConfigError, match="больше нуля"):
+        load_roles()
