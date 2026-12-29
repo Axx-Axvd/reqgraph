@@ -5,12 +5,12 @@ requirements:
   - {id: H-003, kind: BR, area: goals, priority: should, statement: "Доля повторных гостей через два года — 35%.", reveal: "цели, повторные гости"}
   - {id: H-004, kind: BR, area: goals, priority: could, statement: "Затраты на обработку броней снижаются на 40%.", reveal: "цели, затраты"}
   - {id: H-005, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Гость бронирует проживание и активности на любой базе сети.", reveal: "что делает гость"}
-  - {id: H-006, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Инструктор ведёт расписание активностей и список участников.", reveal: "работа инструктора"}
+  - {id: H-006, kind: UR, area: stakeholders, priority: must, in_brief: true, statement: "Инструктор видит расписание активностей и список участников.", reveal: "работа инструктора"}
   - {id: H-007, kind: UR, area: stakeholders, priority: should, statement: "Сотрудник проката выдаёт и принимает снаряжение.", reveal: "прокат"}
   - {id: H-008, kind: UR, area: stakeholders, priority: should, statement: "Вожатый детского лагеря отмечает детей на мероприятиях.", reveal: "работа вожатого"}
   - {id: H-009, kind: UR, area: stakeholders, priority: should, statement: "Турагентство бронирует места для своих клиентов со скидкой.", reveal: "турагентства"}
   - {id: H-010, kind: UR, area: stakeholders, priority: should, statement: "Директор сети видит загрузку и выручку по базам.", reveal: "отчёты руководству"}
-  - {id: H-011, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Гость бронирует домик или номер на выбранной базе.", reveal: "бронирование проживания"}
+  - {id: H-011, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Гость бронирует проживание на выбранной базе.", reveal: "бронирование проживания"}
   - {id: H-012, kind: FR, area: scenarios, priority: must, in_brief: true, statement: "Гость записывается на сплав, конную прогулку или экскурсию.", reveal: "запись на активности"}
   - {id: H-013, kind: FR, area: scenarios, priority: should, statement: "Гость покупает готовый тур: проживание, питание и активности одним пакетом.", reveal: "готовые туры"}
   - {id: H-014, kind: FR, area: scenarios, priority: should, statement: "Гость бронирует снаряжение — байдарку, велосипед, лыжи — на нужное время.", reveal: "бронирование снаряжения"}
