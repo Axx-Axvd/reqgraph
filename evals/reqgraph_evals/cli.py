@@ -1,6 +1,6 @@
 """Command line: ``reqgraph-evals probe | rescore | analyst | modeler | uml | standards | repair |
-scenarios | interview | metrics | matrix | budget | blind | judge-check | label | agreement |
-human | pure | simvalid | page | expert``."""
+scenarios | interview | metrics | matrix | budget | grounded | blind | judge-check | label |
+agreement | human | pure | simvalid | page | expert``."""
 
 import asyncio
 import json
@@ -666,6 +666,35 @@ def rate_cmd(
         typer.echo(f"{ROLES_YAML}: {old} -> rub_per_usd: {value:g}")
 
 
+@app.command("grounded")
+def grounded_cmd(
+    name: Annotated[str, typer.Argument(help="имя отчёта results-… без .csv в evals/reports")],
+    runs: Annotated[
+        Path | None,
+        typer.Option(
+            help="папка проектов запуска (<метод>/<случай>); по умолчанию evals/runs/matrix/<имя>",
+            file_okay=False,
+        ),
+    ] = None,
+) -> None:
+    """Обоснованность требований (T-611) по проектам уже прогнанной матрицы, без сети и LLM:
+    доля требований (кроме допущений) с derived_from на реплику заказчика или бриф. Пишет
+    grounded-<имя>.csv и .md рядом с отчётом."""
+    from reqgraph_evals.metrics import grounded, harness
+
+    results = REPORTS / f"{name}.csv"
+    folder = runs or REPORTS.parent / "runs" / "matrix" / name
+    if not results.is_file() or not folder.is_dir():
+        typer.echo(f"нет файла или папки: {results if not results.is_file() else folder}", err=True)
+        raise typer.Exit(2)
+    rows, skipped = grounded.rescore(results, folder)
+    stem = name.removeprefix("results-")
+    grounded.write_csv(rows, REPORTS / f"grounded-{stem}.csv")
+    text = grounded.markdown(name, rows, skipped, list(harness.METHODS))
+    (REPORTS / f"grounded-{stem}.md").write_text(text, encoding="utf-8")
+    typer.echo(text)
+
+
 @app.command("budget")
 def budget_cmd(
     name: Annotated[str, typer.Argument(help="имя отчёта results-… без .csv в evals/reports")],
@@ -1250,6 +1279,14 @@ def stats_report_cmd(
             exists=True, dir_okay=False, help="correction-*.csv из `stats correct` (раздел 4б)"
         ),
     ] = None,
+    grounded: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="grounded-*.csv из `grounded` для прогонов, посчитанных до T-611",
+        ),
+    ] = None,
     web: Annotated[
         Path | None,
         typer.Option(
@@ -1269,11 +1306,17 @@ def stats_report_cmd(
     if correction:
         with correction.open(encoding="utf-8") as fh:
             extra = list(csv.DictReader(fh))
+    sources = None
+    if grounded:
+        with grounded.open(encoding="utf-8") as fh:
+            sources = list(csv.DictReader(fh))
+    named = (("judge", judge), ("correction", correction), ("grounded", grounded))
     data = report.build(
         results,
         judge=json.loads(judge.read_text(encoding="utf-8")) if judge else None,
         correction=extra,
-        inputs={k: v.as_posix() for k, v in (("judge", judge), ("correction", correction)) if v},
+        inputs={k: v.as_posix() for k, v in named if v},
+        grounded=sources,
     )
     report.write(data, name=name, out=REPORTS, web=web)
     typer.echo(report.markdown(data, name=name))

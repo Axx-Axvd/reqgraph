@@ -194,6 +194,7 @@ def test_the_page_data_matches_the_committed_dev_report() -> None:
         judge=json.loads((root / inputs["judge"]).read_text(encoding="utf-8")),
         correction=list(csv.DictReader((root / inputs["correction"]).open(encoding="utf-8"))),
         inputs=inputs,
+        grounded=list(csv.DictReader((root / inputs["grounded"]).open(encoding="utf-8"))),
     )
     assert {**rebuilt, "name": committed["name"]} == committed
 
@@ -201,3 +202,28 @@ def test_the_page_data_matches_the_committed_dev_report() -> None:
 def test_stats_select_is_the_one_rule(tmp_path: Path) -> None:
     path = _write(tmp_path, "test")
     assert report.build([path])["runs"] == len(stats.select([path]).rows)
+
+
+def test_grounded_and_its_ratios_join_old_runs_and_pool_over_a_method() -> None:
+    """T-611, option B: runs scored before T-611 take grounded-*.csv by name; the ratios pool the
+    method's runs (sums of parts), a failed run is left out of them."""
+    rows = [
+        {"run": "a", "method": "M2", "requirements": "10", "matched": "5", "error": ""},
+        {"run": "b", "method": "M2", "requirements": "30", "matched": "5", "error": ""},
+        {"run": "c", "method": "M2", "requirements": "0", "matched": "0", "error": "boom"},
+    ]
+    grounded = [
+        {"run": "a", "grounded": "1.0", "assumptions": "2", "from_brief": "4"},
+        {"run": "b", "grounded": "1.0", "assumptions": "0", "from_brief": "6"},
+        {"run": "c", "grounded": "", "assumptions": "", "from_brief": ""},
+    ]
+    joined = report.with_grounded(rows, grounded)
+    assert joined[0]["from_brief"] == "4" and "assumptions" not in joined[2]
+    joined[2][stats.FAILED] = "1"
+    (m2,) = report.descriptive(joined)
+    assert m2["assumption_share"] == pytest.approx(2 / 40)
+    assert m2["brief_share"] == pytest.approx(10 / 38)
+    assert m2["per_matched"] == pytest.approx(4.0)
+    assert m2["grounded"] == 1.0  # a failed run has no graph: left out, not 0
+    kept = report.with_grounded([{"run": "a", "grounded": "0.5"}], grounded)
+    assert kept[0]["grounded"] == "0.5"  # results.csv wins over the side file

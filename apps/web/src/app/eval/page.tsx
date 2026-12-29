@@ -23,6 +23,9 @@ const METRICS: Record<string, string> = {
 const COLUMNS: [string, string][] = [
   ["recall", "recall"],
   ["grounded", "обоснованность"],
+  ["assumption_share", "допущений"],
+  ["brief_share", "только из брифа"],
+  ["per_matched", "требований на найденное"],
   ["validity", "validity"],
   ["soundness", "soundness"],
   ["trace_coverage", "трассировка"],
@@ -188,7 +191,7 @@ export default function EvalPage() {
           <Table
             caption="Средние по методам"
             head={["Метод", "прогонов", ...columns.map(([, h]) => h), "$ за прогон"]}
-            rows={r.methods.map((m) => [m.method, m.runs, ...columns.map(([k]) => share(m[k])), fixed(m.cost_usd, 3)])}
+            rows={r.methods.map((m) => [m.method, m.runs, ...columns.map(([k]) => (k === "per_matched" ? fixed(m[k], 1) : share(m[k]))), fixed(m.cost_usd, 3)])}
           />
         </section>
 

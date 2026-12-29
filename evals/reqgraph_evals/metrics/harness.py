@@ -142,6 +142,10 @@ class Result:
     recall_typical: float | None = None
     recall_unique: float | None = None
     requirements: int = 0
+    # T-611: share of requirements, assumptions left out, derived from a client turn or the brief
+    grounded: float | None = None
+    assumptions: int | None = None  # requirements marked as the Analyst's assumption
+    from_brief: int | None = None  # requirements, assumptions left out, derived from the brief only
     ambiguity: float = 0.0
     validity: float = 0.0
     soundness: float = 0.0
@@ -248,8 +252,8 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
 @dataclass
 class QualityEvaluator(Evaluator[RunInputs, RunOutput, None]):
     async def evaluate(self, ctx: EvaluatorContext[RunInputs, RunOutput, None]) -> dict[str, float]:
-        q = await quality(ctx.output.project)
-        return {k: v for k, v in q.to_dict().items() if k in RESULT_FIELDS}
+        q = await quality(ctx.output.project)  # grounded and assumptions too (T-611)
+        return {k: v for k, v in q.to_dict().items() if k in RESULT_FIELDS and v is not None}
 
 
 def _pair(run: str, pair: Pair) -> dict[str, Any]:
@@ -589,7 +593,14 @@ def _result(
         int(result.matched),
         int(result.errors),
     )
-    for key in ("hidden_typical", "hidden_unique", "matched_typical", "matched_unique"):
+    for key in (
+        "hidden_typical",
+        "hidden_unique",
+        "matched_typical",
+        "matched_unique",
+        "assumptions",
+        "from_brief",
+    ):
         if (value := getattr(result, key)) is not None:
             setattr(result, key, int(value))
     if row.turns:
@@ -660,9 +671,10 @@ def summary_markdown(results: Sequence[Result]) -> str:
         "",
         "| Прогон | Вопросов | recall | с частичными | recall_all | типовых | уникальных "
         "| на 10 вопросов "
-        "| Требований | Неоднозначных | Validity | Soundness | Trace | Сироты | Ошибок "
+        "| Требований | Обоснованных | Неоднозначных | Validity | Soundness | Trace | Сироты "
+        "| Ошибок "
         "| Вызовов LLM | $ | Минут | Ошибка |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in results:
         lines.append(
@@ -670,15 +682,26 @@ def summary_markdown(results: Sequence[Result]) -> str:
             f"| {r.recall_partial:.0%} | {r.recall_all:.0%} "
             f"| {_group(r.recall_typical, r.matched_typical, r.hidden_typical)} "
             f"| {_group(r.recall_unique, r.matched_unique, r.hidden_unique)} "
-            f"| {r.recall_per_10q} | {r.requirements} | {r.ambiguity:.0%} | {r.validity:.0%} "
+            f"| {r.recall_per_10q} | {r.requirements} | {_share(r.grounded)} "
+            f"| {r.ambiguity:.0%} | {r.validity:.0%} "
             f"| {r.soundness:.0%} | {r.trace_coverage:.0%} | {r.orphan_rate:.0%} | {r.errors} "
             f"| {r.llm_calls} | {r.cost_usd:.4f} | {r.minutes} | {r.error} |"
         )
     return "\n".join([*lines, "", *methods_markdown(results)]) + "\n"
 
 
+def _share(value: float | None) -> str:
+    return "—" if value is None else f"{value:.0%}"
+
+
 def _mean(values: Sequence[float]) -> float:
     return sum(values) / len(values)
+
+
+def _mean_share(values: Sequence[float | None]) -> str:
+    """Mean of a share the older runs have not (T-611): «—» when no run has it."""
+    known = [v for v in values if v is not None]
+    return _share(_mean(known)) if known else "—"
 
 
 def methods_markdown(results: Sequence[Result]) -> list[str]:
@@ -697,9 +720,9 @@ def methods_markdown(results: Sequence[Result]) -> list[str]:
         "Средние — по прогонам без ошибки; $ и минуты — по всем прогонам метода.",
         "",
         *_failed_note(results, order, label),
-        "| Метод | Прогонов | без ошибки | recall | с частичными | Требований | Ошибок проверок "
-        "| $ | Минут |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Метод | Прогонов | без ошибки | recall | с частичными | Требований | Обоснованных "
+        "| Ошибок проверок | $ | Минут |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     recalls: dict[str, int] = {}
     money: dict[str, float] = {}
@@ -714,10 +737,11 @@ def methods_markdown(results: Sequence[Result]) -> list[str]:
                 f"{_mean([r.recall for r in clean]):.0%} "
                 f"| {_mean([r.recall_partial for r in clean]):.0%} "
                 f"| {_mean([r.requirements for r in clean]):.1f} "
+                f"| {_mean_share([r.grounded for r in clean])} "
                 f"| {_mean([r.errors for r in clean]):.1f}"
             )
         else:
-            means = "— | — | — | —"
+            means = "— | — | — | — | —"
         lines.append(
             f"| {method} | {len(runs)} | {len(clean)} | {means} | {money[method]:.4f} | {minutes} |"
         )

@@ -41,7 +41,11 @@ DESCRIPTIVE = {
     "recall": "recall",
     "recall_k12": "recall после 12",
     "recall_k30": "recall после 30",
-    "grounded": "обоснованность",  # T-611: a column of results.csv once it exists
+    "grounded": "обоснованность",  # T-611; 100% by construction (prompt and TRC-006)
+    # T-611, option B (author 29.12): beside recall, descriptive, from the columns of results.csv
+    "assumption_share": "допущений",
+    "brief_share": "только из брифа",
+    "per_matched": "требований на найденное",
     "validity": "validity",
     "soundness": "soundness",
     "trace_coverage": "trace coverage",
@@ -52,7 +56,10 @@ DESCRIPTIVE = {
     "minutes": "минут",
 }
 LOWER_BETTER = {"orphan_rate", "ambiguity"}
-NOT_ZEROED = LOWER_BETTER | {"turns", "cost_usd", "minutes"}
+DERIVED = {"assumption_share", "brief_share", "per_matched"}  # not scores: a failed run has none
+# T-611: an integrity check, not a score — a failed run has no graph to check, so none
+NO_SCORE = DERIVED | {"grounded"}
+NOT_ZEROED = LOWER_BETTER | NO_SCORE | {"turns", "cost_usd", "minutes"}
 Verdict = Literal["dev", "подтверждена", "обратный эффект", "не обнаружено"]
 
 
@@ -120,10 +127,75 @@ def _value(r: Mapping[str, str], metric: str) -> float | None:
     score, so there the run's own value stays, or none if it has none."""
     if r.get(stats.FAILED) and metric not in NOT_ZEROED:
         return 0.0
-    if r.get(stats.FAILED) and metric in LOWER_BETTER:
+    if r.get(stats.FAILED) and metric in LOWER_BETTER | NO_SCORE:
         return None
+    if metric in DERIVED:
+        return _derived(r, metric)
     text = r.get(metric, "")
     return float(text) if text not in ("", None) else None
+
+
+def _derived(r: Mapping[str, str], metric: str) -> float | None:
+    """The descriptive ratios of T-611 from the columns of one run; none where a column is empty
+    or the denominator is 0."""
+
+    def num(key: str) -> float | None:
+        text = r.get(key, "")
+        return float(text) if text not in ("", None) else None
+
+    total, assumed, brief, matched = (
+        num(k) for k in ("requirements", "assumptions", "from_brief", "matched")
+    )
+    if metric == "assumption_share":
+        part, whole = assumed, total
+    elif metric == "brief_share":
+        part = brief
+        whole = None if total is None or assumed is None else total - assumed
+    else:
+        part, whole = total, matched
+    return part / whole if part is not None and whole else None
+
+
+def _pooled(rows: Sequence[Mapping[str, str]], metric: str) -> float | None:
+    """A ratio of T-611 over all the runs of a method: the sums of its parts, so a run with
+    one requirement found does not weigh as much as a run with forty."""
+    totals = {
+        k: sum(float(r[k]) for r in rows if r.get(k) not in ("", None))
+        for k in ("requirements", "assumptions", "from_brief", "matched")
+    }
+    if any(not r.get(k) for r in rows for k in ("assumptions", "from_brief")):
+        return (
+            None if metric != "per_matched" else _ratio(totals["requirements"], totals["matched"])
+        )
+    whole = {
+        "assumption_share": totals["requirements"],
+        "brief_share": totals["requirements"] - totals["assumptions"],
+        "per_matched": totals["matched"],
+    }[metric]
+    part = {
+        "assumption_share": totals["assumptions"],
+        "brief_share": totals["from_brief"],
+        "per_matched": totals["requirements"],
+    }[metric]
+    return _ratio(part, whole)
+
+
+def _ratio(part: float, whole: float) -> float | None:
+    return round(part / whole, 6) if whole else None
+
+
+def with_grounded(
+    rows: Sequence[Mapping[str, str]], grounded: Sequence[Mapping[str, str]]
+) -> list[dict[str, str]]:
+    """Runs scored before T-611 with the columns of `reqgraph-evals grounded` (grounded-*.csv),
+    by the run's name; a value results.csv already has is kept."""
+    by_run = {g["run"]: g for g in grounded}
+    keys = ("grounded", "assumptions", "from_brief")
+    out = []
+    for r in rows:
+        extra = by_run.get(r["run"], {})
+        out.append({**r, **{k: extra[k] for k in keys if not r.get(k) and extra.get(k)}})
+    return out
 
 
 def _order(methods: Sequence[str]) -> list[str]:
@@ -133,13 +205,20 @@ def _order(methods: Sequence[str]) -> list[str]:
 
 def descriptive(rows: Sequence[Mapping[str, str]]) -> list[dict[str, Any]]:
     """Per method: number of runs and the mean of each column that the files have."""
-    columns = [c for c in DESCRIPTIVE if any(r.get(c) not in ("", None) for r in rows)]
+    columns = [
+        c
+        for c in DESCRIPTIVE
+        if any((_derived(r, c) if c in DERIVED else r.get(c)) not in ("", None) for r in rows)
+    ]
     out = []
     for m in _order(list(dict.fromkeys(r["method"] for r in rows))):
         mine = [r for r in rows if r["method"] == m]
         item: dict[str, Any] = {"method": m, "runs": len(mine)}
         for c in columns:
-            item[c] = _mean([v for r in mine if (v := _value(r, c)) is not None])
+            if c in DERIVED:  # pooled over the method's runs, as in grounded-*.md (T-611)
+                item[c] = _pooled([r for r in mine if not r.get(stats.FAILED)], c)
+            else:
+                item[c] = _mean([v for r in mine if (v := _value(r, c)) is not None])
         out.append(item)
     return out
 
@@ -214,15 +293,20 @@ def build(
     judge: Mapping[str, Any] | None = None,
     correction: Sequence[Mapping[str, str]] | None = None,
     inputs: Mapping[str, str] | None = None,
+    grounded: Sequence[Mapping[str, str]] | None = None,
 ) -> dict[str, Any]:
     """The whole report of one matrix as a JSON-ready dict (`VERSION`); `inputs` — the paths of
     the judge and correction files, for the line that rebuilds the report."""
+
+    def joined(rows: Sequence[Mapping[str, str]]) -> list[dict[str, str]]:
+        return with_grounded(rows, grounded) if grounded else [dict(r) for r in rows]
+
     main = stats.select(paths)
-    rows = main.rows
+    rows = joined(main.rows)
     dev = is_dev(rows)
     plan = _plan_rows(rows)
-    drop = stats.select(paths, failed="drop").rows
-    no_reserve = stats.select(paths, fallback=False).rows
+    drop = joined(stats.select(paths, failed="drop").rows)
+    no_reserve = joined(stats.select(paths, fallback=False).rows)
     first = next(iter(rows), {})
     return {
         "version": VERSION,
@@ -272,6 +356,7 @@ def _num(v: Any, digits: int = 2) -> str:
 
 
 SHARE = {"recall", "recall_k12", "recall_k30", "grounded", "validity", "soundness"}
+SHARE |= {"assumption_share", "brief_share"}
 SHARE |= {"trace_coverage", "orphan_rate", "ambiguity"}
 
 
