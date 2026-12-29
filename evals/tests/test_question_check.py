@@ -1,7 +1,7 @@
 """The check of a narrow question (T-321): examples, «кроме», several questions, length."""
 
 import pytest
-from reqgraph.agents.question_check import MAX_CHARS, flaws
+from reqgraph_evals.question_check import MAX_CHARS, flaws
 
 
 @pytest.mark.parametrize(

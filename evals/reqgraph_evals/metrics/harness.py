@@ -145,7 +145,6 @@ class Result:
     errors: int = 0
     it_level: str = "3"  # T-316: the client's IT level, 0-3 or «persona»
     not_understood: int = 0  # answers «I do not understand» (T-316)
-    question_retries: int = 0  # narrow questions of M2 asked again (T-321)
     attempt: int = 1  # how many times the case ran (a provider failure is run once more)
     llm_calls: int = 0  # the run and the judge
     fallback_calls: int = 0  # answered by a reserve model, the judge included (ADR-017)
@@ -551,7 +550,6 @@ def _result(
         end=row.end,
         it_level=row.it_level,
         not_understood=row.not_understood,
-        question_retries=row.question_retries,
         llm_calls=row.llm_calls + len(judge),
         fallback_calls=row.fallback_calls + sum(s.fallback for s in judge),
         failed_calls=row.failed_calls + sum(s.outcome == "failed" for s in judge),

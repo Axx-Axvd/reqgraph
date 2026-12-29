@@ -1,9 +1,8 @@
-"""Is a question of the coverage interviewer (M2) narrow (T-321)? Checked by code, not a model.
+"""Is an interviewer's question narrow (T-321)? Checked by code, not a model.
 
-M2 named examples («например, врач заболел…»), cut the area with «кроме…» or held several
-questions, though its prompt forbids it, while the questionnaire B3 asks short open questions about
-the whole area (the analysis is in docs/journal.md, 29.12). A question with such a flaw is asked
-again once with the reasons; the second answer is kept as it is, so the interview never stalls.
+Flaws: examples («например, врач заболел…»), «кроме…» that cuts the area, several questions in one,
+more than MAX_CHARS. T-321 tried the check inside M2 with one retry: rejected by its decision rule
+(docs/journal.md, 29.12), so it stays here as a measure of saved dialogs (questions.py).
 """
 
 import re
