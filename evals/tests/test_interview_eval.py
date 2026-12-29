@@ -14,6 +14,7 @@ from reqgraph_evals.interview import (
     models_of,
     run_interview,
     summary_markdown,
+    upstreams_of,
     write_csv,
 )
 
@@ -114,6 +115,20 @@ def test_every_model_of_a_role_is_recorded_with_the_reserve_and_the_reported_nam
         "analyst=openrouter/deepseek/deepseek-v4-flash[deepseek/deepseek-v4.1-flash]; "
         "modeler=openrouter/deepseek/deepseek-v4-flash+gemini/gemini-3.5-flash-lite"
     )
+
+
+def test_the_upstreams_of_each_role_are_counted() -> None:
+    """Polza routes Qwen to an upstream of its choice at 4-8x the list price (24.12): the record
+    shows who served the simulator and the judge, and how often."""
+    calls = [
+        {"role": "stakeholder", "upstream": "novita"},
+        {"role": "stakeholder", "upstream": "alibaba"},
+        {"role": "stakeholder", "upstream": "novita"},
+        {"role": "analyst", "upstream": ""},
+        {"role": "modeler"},
+    ]
+    assert upstreams_of(calls) == "stakeholder=novita×2,alibaba×1"
+    assert upstreams_of([]) == ""
 
 
 def test_analyst_failures_and_early_stops_reach_the_row() -> None:

@@ -42,7 +42,7 @@ def test_the_package_hides_the_method_and_keeps_the_key_apart(tmp_path: Path) ->
     items = blind.build(_runs(tmp_path), out, key, methods=("M1", "B2"), per_method=2, per_run=2)
     assert len(items) == 4 and sorted(i.code for i in items) == ["P01", "P02", "P03", "P04"]
     package = (out / "package.md").read_text(encoding="utf-8")
-    assert "## P01" in package and "## P04" in package
+    assert "### P01" in package and "### P04" in package and "## Разговор R01" in package
     assert "M1" not in package and "B2" not in package and "dev-01" not in package
     with key.open(encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
@@ -237,3 +237,18 @@ def test_weighted_kappa_counts_two_steps_as_a_whole_disagreement() -> None:
     near = weighted_kappa([0, 1, 2, 2], [0, 1, 2, 1], 3)
     far = weighted_kappa([0, 1, 2, 2], [0, 1, 2, 0], 3)
     assert far < near < 1
+
+
+def test_a_conversation_is_shown_once_with_its_processes(tmp_path: Path) -> None:
+    out, key = tmp_path / "models", tmp_path / "models" / ".key.csv"
+    items = blind.build(_runs(tmp_path), out, key, methods=("M1", "B2"), per_method=2, per_run=2)
+    package = (out / "package.md").read_text(encoding="utf-8")
+    assert package.count("## Разговор R") == 2  # two runs, each conversation once
+    by_run: dict[tuple[str, str], list[str]] = {}
+    for i in items:
+        by_run.setdefault((i.method, i.run), []).append(i.code)
+    for codes in by_run.values():  # the codes of one conversation follow each other
+        numbers = sorted(int(c[1:]) for c in codes)
+        assert numbers == list(range(numbers[0], numbers[0] + len(numbers)))
+    page = (out / "package.html").read_text(encoding="utf-8")
+    assert page.count('class="conv"') == 2 and page.count('class="item"') == 4

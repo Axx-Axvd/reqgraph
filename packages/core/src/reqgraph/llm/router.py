@@ -79,6 +79,7 @@ class CallStats:
     outcome: Literal["ok", "failed"]
     fallback: bool = False  # answered by a reserve of the ladder, not its first model (ADR-017)
     served_model: str = ""  # the model name the provider reported, when it differs from `model`
+    upstream: str = ""  # who served it behind the provider (Polza.ai, OpenRouter), comma-joined
 
 
 @dataclass
@@ -251,6 +252,15 @@ def _billed(
     return total if responses else None
 
 
+def _upstreams(responses: list[ModelResponse]) -> str:
+    """The upstreams that served these responses, in the order of first use, comma-joined."""
+    seen: dict[str, None] = {}
+    for response in responses:
+        if isinstance(upstream := (response.provider_details or {}).get("upstream"), str):
+            seen[upstream] = None
+    return ",".join(seen)
+
+
 def _priced(cfg: RolesConfig, step: Step, input_tokens: int, output_tokens: int) -> float:
     """Dollars a call cost: zero on a free tier, else the own price list; unknown — zero."""
     if cfg.is_free(step):
@@ -392,6 +402,7 @@ async def structured[T](
         served_model=""
         if result.response.model_name in (None, step.model)
         else result.response.model_name,
+        upstream=_upstreams(responses),
     )
     if budget is not None:
         budget.add(stats)

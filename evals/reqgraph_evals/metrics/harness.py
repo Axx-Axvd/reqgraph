@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic_ai.embeddings import EmbeddingModel
 from pydantic_ai.models import Model
@@ -114,6 +114,7 @@ class Result:
     package_version: str = ""
     judge_model: str = ""
     embedding_model: str = ""
+    upstreams: str = ""  # role=upstream×calls behind Polza.ai or OpenRouter, the judge included
     turns: int = 0
     end: str = ""
     recall: float = 0.0  # hidden requirements outside the brief, told by the client
@@ -155,6 +156,9 @@ class Result:
     cost_usd: float = 0.0
     minutes: float = 0.0
     error: str = ""
+    # scored again from the kept project after the scoring itself failed (author 24.12): the same
+    # interview, the judge and the embeddings asked anew
+    rescored: bool = False
 
 
 RESULT_FIELDS = [f.name for f in fields(Result)]
@@ -177,9 +181,10 @@ class RecallEvaluator(Evaluator[RunInputs, RunOutput, None]):
     judge_model: Model | None = None
     embedder: EmbeddingModel | None = None
     root: Path = SCENARIOS
+    final: bool = False  # test scenarios: only the final matrix of S6 (final.py)
 
     async def evaluate(self, ctx: EvaluatorContext[RunInputs, RunOutput, None]) -> dict[str, float]:
-        scenario = load_scenario(ctx.inputs.scenario, self.root)
+        scenario = load_scenario(ctx.inputs.scenario, self.root, final=self.final)
         graph = FileStore(ctx.output.project).load().graph
         calls = self.collected.judge_calls.setdefault(ctx.inputs.name, [])
         model, model_id = (
@@ -247,6 +252,7 @@ def run_task(
     models: Mapping[str, Model] | None = None,
     sim_model: Model | None = None,
     root: Path = SCENARIOS,
+    final: bool = False,
 ) -> Task:
     """The task of a case: the interview with the simulator, the project kept for the metrics."""
 
@@ -264,6 +270,7 @@ def run_task(
                 root=root,
                 keep=runs / inputs.method,
                 it_level=inputs.it_level,
+                final=final,
             )
             return RunOutput(row, runs / inputs.method / case)
         questions = len(questionnaire()) if options.interviewer == "questionnaire" else max_turns
@@ -285,6 +292,7 @@ def run_task(
             dialogs=None if dialogs is None else dialogs / inputs.method,  # a case per method
             keep=runs / inputs.method,
             it_level=inputs.it_level,
+            final=final,
         )
         return RunOutput(row, runs / inputs.method / case)
 
@@ -311,6 +319,7 @@ async def evaluate(
     root: Path = SCENARIOS,
     max_usd: float | None = None,
     progress: Path | None = None,
+    final: bool = False,
 ) -> tuple[list[Result], list[dict[str, Any]]]:
     """Run (or read) every case, score it, return the rows of results.csv and the judged pairs.
 
@@ -344,7 +353,13 @@ async def evaluate(
             case_pairs = []
         else:
             result, case_pairs = await _evaluate_one(
-                inputs, task, profile=profile, judge_model=judge_model, embedder=embedder, root=root
+                inputs,
+                task,
+                profile=profile,
+                judge_model=judge_model,
+                embedder=embedder,
+                root=root,
+                final=final,
             )
             if before is not None:
                 result.attempt = before[0].attempt + 1
@@ -363,6 +378,7 @@ async def _evaluate_one(
     judge_model: Model | None,
     embedder: EmbeddingModel | None,
     root: Path,
+    final: bool = False,
 ) -> tuple[Result, list[dict[str, Any]]]:
     """One case through pydantic-evals: the run (or the saved one) and its scores."""
     collected = Collected()
@@ -370,7 +386,7 @@ async def _evaluate_one(
         name="reqgraph",
         cases=[Case(name=inputs.name, inputs=inputs)],
         evaluators=[
-            RecallEvaluator(collected, profile, judge_model, embedder, root),
+            RecallEvaluator(collected, profile, judge_model, embedder, root, final),
             QualityEvaluator(),
         ],
     )
@@ -399,6 +415,14 @@ async def _evaluate_one(
 PROVIDER_ERRORS = (
     "ModelHTTPError",
     "ModelAPIError",
+    # pydantic-ai's categories of a provider's error (Polza.ai embeddings 503 on 24.12)
+    "ModelRateLimitError",
+    "ModelQuotaExceededError",
+    "ModelUnavailableError",
+    "ModelOverloadedError",
+    "ModelServerError",
+    "ModelConnectionError",
+    "ModelRequestTimeout",
     "FallbackExceptionGroup",
     "APIConnectionError",
     "APITimeoutError",
@@ -421,6 +445,60 @@ def _runs_again(saved: Result) -> bool:
     if saved.error.startswith(LIMIT_SPENT):
         return True
     return provider_failure(saved.error) and saved.attempt < 2
+
+
+async def rescore(
+    progress: Path,
+    runs: Path,
+    *,
+    match: str,
+    profile: str = "free",
+    judge_model: Model | None = None,
+    embedder: EmbeddingModel | None = None,
+    root: Path = SCENARIOS,
+    final: bool = False,
+) -> list[Result]:
+    """Score again the saved cases whose scoring failed with an error containing ``match`` (the
+    embedding model's name, 24.12): the interview ran to its end and its project is kept in
+    ``runs/<method>/<case>``, so only the metrics are asked again — no new interview. The new
+    result is appended to ``progress`` (the last line of a case wins) and returned."""
+    done: list[Result] = []
+    for before, _ in _read_progress(progress).values():
+        if match not in before.error or not before.turns:
+            continue
+        level = None if before.it_level == "persona" else int(before.it_level or 3)
+        inputs = RunInputs(
+            before.scenario,
+            cast("Character", before.character),
+            cast("Method", before.method),
+            before.repeat,
+            level,
+        )
+        project = runs / before.method / inputs.case
+        if not project.is_dir():
+            continue
+        names = {f.name for f in fields(interview.Row)}
+        row = interview.Row(
+            **{k: v for k, v in asdict(before).items() if k in names and k != "error"}
+        )
+        row.latency_ms = round(before.minutes * 60000)
+        row.prompt_hashes = "; ".join(
+            h for h in before.prompt_hashes.split("; ") if not h.startswith("judge/")
+        )
+        task = saved_task({inputs.case: row}, runs / before.method)
+        result, pairs = await _evaluate_one(
+            inputs,
+            task,
+            profile=profile,
+            judge_model=judge_model,
+            embedder=embedder,
+            root=root,
+            final=final,
+        )
+        result.attempt, result.rescored = before.attempt, True
+        _write_progress(progress, result, pairs)
+        done.append(result)
+    return done
 
 
 def _read_progress(path: Path | None) -> dict[str, tuple[Result, list[dict[str, Any]]]]:
@@ -465,6 +543,9 @@ def _result(
         package_version=row.package_version or version("reqgraph"),
         judge_model=interview.models_of([asdict(s) for s in judge]).removeprefix("judge="),
         embedding_model=collected.embedding_model,
+        upstreams="; ".join(
+            filter(None, [row.upstreams, interview.upstreams_of([asdict(s) for s in judge])])
+        ),
         turns=row.turns,
         end=row.end,
         it_level=row.it_level,

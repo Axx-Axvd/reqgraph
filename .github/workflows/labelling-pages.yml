@@ -1,0 +1,34 @@
+# Labelling pages that must not pass through Claude: the «typical / unique» page of the sealed test
+# references (T-308). Run by hand (Actions → labelling-pages → Run workflow); the page comes as an
+# artifact of this run, kept one day, that only people with access to the repository can download.
+# Nothing of the references is printed to the log. The page's answers (groups-<name>.csv) go back
+# with `reqgraph-evals page groups-apply`, which prints counts only.
+name: labelling-pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "сценарии через запятую; test — все test-сценарии"
+        default: test
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  groups:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked
+      - name: Build the page (output not logged)
+        env:
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: uv run reqgraph-evals page groups "$SCENARIOS" --out out/groups-page.html > /dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: groups-page
+          path: out/groups-page.html
+          retention-days: 1
