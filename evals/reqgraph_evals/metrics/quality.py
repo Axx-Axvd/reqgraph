@@ -56,6 +56,7 @@ class Quality:
     warnings: int = 0
     grounded: float | None = None  # T-611, metrics/grounded.py
     assumptions: int = 0
+    from_brief: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -107,4 +108,5 @@ def measure(graph: Any, report: CIReport, *, has_erd: bool) -> Quality:
         warnings=report.summary.warnings,
         grounded=sources.grounded,
         assumptions=sources.assumptions,
+        from_brief=sources.from_brief,
     )

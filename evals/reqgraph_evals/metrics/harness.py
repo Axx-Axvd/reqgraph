@@ -145,6 +145,7 @@ class Result:
     # T-611: share of requirements, assumptions left out, derived from a client turn or the brief
     grounded: float | None = None
     assumptions: int | None = None  # requirements marked as the Analyst's assumption
+    from_brief: int | None = None  # requirements, assumptions left out, derived from the brief only
     ambiguity: float = 0.0
     validity: float = 0.0
     soundness: float = 0.0
@@ -598,6 +599,7 @@ def _result(
         "matched_typical",
         "matched_unique",
         "assumptions",
+        "from_brief",
     ):
         if (value := getattr(result, key)) is not None:
             setattr(result, key, int(value))
