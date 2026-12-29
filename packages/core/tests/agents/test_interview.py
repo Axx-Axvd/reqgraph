@@ -269,3 +269,67 @@ async def test_the_questionnaire_asks_its_fixed_questions_without_an_llm(
     assert asked == questions
     assert "interviewer" not in [e["role"] for e in events_of(ctx, "llm_call")]
     assert events_of(ctx, "interview_end")[0]["reason"] == "questionnaire"
+
+
+NARROW = {"text": "Что делать в сбоях, например, если врач заболел?", "area": "exceptions"}
+OPEN = {"text": "Что может пойти не так и как тогда поступать?", "area": "exceptions"}
+
+
+async def test_a_narrow_question_is_asked_again_once_with_the_reasons(
+    brief_context: Callable[..., RunContext],
+) -> None:
+    prompts: list[str] = []
+    models = stub_models() | {"interviewer": recording([NARROW, OPEN], prompts)}
+    ctx = brief_context(models=models, max_turns=1, max_iter=0)
+    out = await interview(ctx).start()
+    assert out["__interrupt__"][0].value["question"] == OPEN["text"]  # T-321
+    assert len(prompts) == 2 and "<question>" not in prompts[0]
+    assert NARROW["text"] in prompts[1] and "примеры" in prompts[1]
+    (retry,) = events_of(ctx, "question_retry")
+    assert retry == {"type": "question_retry", "turn": 1, "reasons": 1}  # no texts in events
+    assert [e["area"] for e in events_of(ctx, "question")] == ["exceptions"]
+    assert [e["role"] for e in events_of(ctx, "llm_call")] == ["interviewer", "interviewer"]
+
+
+async def test_the_second_question_is_kept_even_if_narrow(
+    brief_context: Callable[..., RunContext],
+) -> None:
+    prompts: list[str] = []
+    models = stub_models() | {"interviewer": recording([NARROW], prompts)}
+    ctx = brief_context(models=models, max_turns=1, max_iter=0)
+    out = await interview(ctx).start()
+    assert out["__interrupt__"][0].value["question"] == NARROW["text"]
+    assert len(prompts) == 2 and len(events_of(ctx, "question_retry")) == 1
+
+
+async def test_without_the_tracker_the_question_is_not_checked(
+    brief_context: Callable[..., RunContext],
+) -> None:
+    prompts: list[str] = []
+    models = stub_models() | {"interviewer": recording([NARROW], prompts)}
+    ctx = brief_context(models=models, interviewer="free", max_turns=1, max_iter=0)
+    out = await interview(ctx, need=NO_NEED).start()
+    assert out["__interrupt__"][0].value["question"] == NARROW["text"]  # M1 stays as it was
+    assert len(prompts) == 1 and events_of(ctx, "question_retry") == []
+
+
+async def test_a_budget_stop_on_the_second_question_stops_the_run(
+    brief_context: Callable[..., RunContext], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from reqgraph.llm.router import BudgetExceeded
+
+    original = RunContext.ask
+    calls: list[str] = []
+
+    async def ask(self: RunContext, role: str, *args: Any, **kwargs: Any) -> Any:
+        calls.append(role)
+        if role == "interviewer" and calls.count("interviewer") == 2:
+            raise BudgetExceeded("the run budget is spent")
+        return await original(self, role, *args, **kwargs)
+
+    monkeypatch.setattr(RunContext, "ask", ask)
+    models = stub_models() | {"interviewer": recording([NARROW], [])}
+    ctx = brief_context(models=models, max_turns=1, max_iter=0)
+    out = await interview(ctx).start()
+    assert "__interrupt__" not in out and out["stop"] == "budget"
+    assert {"type": "stop", "reason": "budget", "node": "interviewer"} in events_of(ctx, "stop")
