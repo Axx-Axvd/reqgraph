@@ -60,3 +60,8 @@ requirements:
   - {id: H-058, kind: CON, area: constraints, priority: must, in_brief: true, statement: "Персональные данные клиентов хранятся в России.", reveal: "где хранить данные"}
   - {id: H-059, kind: CON, area: constraints, priority: must, statement: "Рекламные рассылки получают только клиенты, которые дали на них согласие.", reveal: "законы о рекламе"}
   - {id: H-060, kind: CON, area: constraints, priority: should, statement: "Через 6 месяцев система работает в двух клубах, через год — во всех; бюджет — 8 млн рублей.", reveal: "бюджет и сроки"}
+  - {id: H-061, kind: FR, area: scenarios, priority: could, statement: "Записи онлайн-тренировок лежат в приложении, клиент может скачать их и смотреть без интернета.", reveal: "записи тренировок", source: "PURE:2008-virtual-ed#3.11"}
+  - {id: H-062, kind: FR, area: exceptions, priority: should, statement: "Если в отзыве о занятии или тренере есть оскорбления, маркетолог скрывает отзыв.", reveal: "недопустимые отзывы", source: "PURE:2008-virtual-ed#5.2"}
+  - {id: H-063, kind: FR, area: exceptions, priority: should, statement: "Если клиент не может войти в приложение, он прямо с экрана входа пишет в поддержку.", reveal: "не получается войти", source: "PURE:2008-virtual-ed#4.1"}
+  - {id: H-064, kind: NFR, area: nfr, priority: should, statement: "Пароль сотрудника — не короче 8 знаков, с буквами и цифрами, и меняется раз в 3 месяца.", reveal: "пароли сотрудников", source: "PURE:2008-virtual-ed#5.3"}
+  - {id: H-065, kind: NFR, area: nfr, priority: should, statement: "Цены, зоны и часы работы всех клубов настраиваются в одном месте из центрального офиса.", reveal: "настройка клубов", source: "PURE:2007-puget-sound#4.1.1"}
