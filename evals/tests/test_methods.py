@@ -143,8 +143,8 @@ def test_the_summary_averages_each_method_and_draws_charts() -> None:
         result("B3", 0.0, 0.01, error="ModelRateLimitError: 429"),
     ]
     text = harness.summary_markdown(results)
-    assert "| M2 | 2 | 2 | 70% | 70% | 10.0 | 0.0 | 0.0400 | 0.0 |" in text
-    assert "| B3 | 1 | 0 | — | — | — | — | 0.0100 | 0.0 |" in text
+    assert "| M2 | 2 | 2 | 70% | 70% | 10.0 | — | 0.0 | 0.0400 | 0.0 |" in text
+    assert "| B3 | 1 | 0 | — | — | — | — | — | 0.0100 | 0.0 |" in text
     chart = text[text.index("```mermaid") :]
     assert 'x-axis ["M2", "M1"]' in chart and "bar [70, 40]" in chart  # the order of METHODS
     assert 'x-axis ["M2", "M1", "B3"]' in chart  # money: every method that spent it
