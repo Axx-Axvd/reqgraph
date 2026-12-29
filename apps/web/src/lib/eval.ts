@@ -43,6 +43,12 @@ export type EvalReport = {
   recall_by_k: Record<string, (number | null)[]>;
   ablations: { a: string; metric: string; scenarios: number; mean_diff: number; ci_low: number; ci_high: number }[];
   judge: { kappa: number; low: number; high: number; n: number; by_method: Record<string, number> } | null;
+  context?: {
+    shared: Record<string, { matched: number; shared: number; share: number }> | null;
+    retracts: Record<string, { runs: number; with_retract: number; share: number | null }> | null;
+    pilot: { case: string; human_recall: number; sim_recall: number } | null;
+    expert: { scores: Record<string, number>; remarks: { critical: number; major: number; minor: number }; verdict: string } | null;
+  };
 };
 
 export const VERSION = 1;

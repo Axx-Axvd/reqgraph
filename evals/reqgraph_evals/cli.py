@@ -1287,6 +1287,34 @@ def stats_report_cmd(
             help="grounded-*.csv из `grounded` для прогонов, посчитанных до T-611",
         ),
     ] = None,
+    budget: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="budget-*.csv из `budget … --exact`: засчёт узла нескольким эталонам (4а)",
+        ),
+    ] = None,
+    retracts: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="sim-retract-*.csv из `stats retracts`: отрицания симулятора по методам",
+        ),
+    ] = None,
+    pilot: Annotated[
+        list[Path] | None,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="пилот T-306: results с человеком, затем с симулятором (дважды)",
+        ),
+    ] = None,
+    expert: Annotated[
+        Path | None,
+        typer.Option(exists=True, dir_okay=False, help="форма специалиста T-607 (expert-*.csv)"),
+    ] = None,
     web: Annotated[
         Path | None,
         typer.Option(
@@ -1310,16 +1338,61 @@ def stats_report_cmd(
     if grounded:
         with grounded.open(encoding="utf-8") as fh:
             sources = list(csv.DictReader(fh))
-    named = (("judge", judge), ("correction", correction), ("grounded", grounded))
+    from reqgraph_evals.metrics import context
+
+    if pilot and len(pilot) != 2:
+        typer.echo("--pilot: два файла — с человеком, затем с симулятором", err=True)
+        raise typer.Exit(2)
+    named = (
+        ("judge", judge),
+        ("correction", correction),
+        ("grounded", grounded),
+        ("budget", budget),
+        ("retracts", retracts),
+        ("expert", expert),
+    )
+    inputs: dict[str, str | list[str]] = {k: v.as_posix() for k, v in named if v}
+    if pilot:
+        inputs["pilot"] = [p.as_posix() for p in pilot]
     data = report.build(
         results,
         judge=json.loads(judge.read_text(encoding="utf-8")) if judge else None,
         correction=extra,
-        inputs={k: v.as_posix() for k, v in named if v},
+        inputs=inputs,
         grounded=sources,
+        context={
+            "shared": context.shared_summary(budget) if budget else None,
+            "retracts": context.retract_summary(retracts) if retracts else None,
+            "pilot": context.pilot(*pilot) if pilot else None,
+            "expert": context.expert_summary(expert) if expert else None,
+        },
     )
     report.write(data, name=name, out=REPORTS, web=web)
     typer.echo(report.markdown(data, name=name))
+
+
+@stats_app.command("retracts")
+def stats_retracts_cmd(
+    runs: Annotated[
+        Path,
+        typer.Argument(
+            exists=True, file_okay=False, help="папка проектов запуска: <метод>/<случай>/"
+        ),
+    ],
+    name: Annotated[str, typer.Option(help="имя файла: sim-retract-<имя>.csv")],
+) -> None:
+    """Реплики симулятора, отрицающие сказанное раньше, по сохранённым диалогам (T-605, T-607):
+    тот же список выражений, что у приложения В SRS; без LLM."""
+    from reqgraph_evals.metrics import context
+
+    rows = context.retracts(runs)
+    if not rows:
+        typer.echo(f"{runs}: нет файлов <метод>/<случай>/interview/transcript.jsonl", err=True)
+        raise typer.Exit(2)
+    path = REPORTS / f"sim-retract-{name}.csv"
+    context.write_retracts(rows, path)
+    back = sum(int(r["retract_turns"]) > 0 for r in rows)
+    typer.echo(f"{path}: прогонов {len(rows)}, с отрицанием своих слов {back}")
 
 
 pure_app = typer.Typer(

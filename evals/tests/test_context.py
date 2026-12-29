@@ -1,0 +1,78 @@
+"""T-605: what the S6 report puts next to its conclusions, from saved files only."""
+
+import json
+from pathlib import Path
+
+import pytest
+from reqgraph_evals.metrics import context, report
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORTS = ROOT / "evals" / "reports"
+
+
+def _dialog(root: Path, method: str, case: str, client: list[str]) -> None:
+    folder = root / method / case / "interview"
+    folder.mkdir(parents=True)
+    turns = []
+    for i, text in enumerate(client):
+        turns.append({"id": f"TURN-{2 * i + 1:04d}", "role": "agent", "text": "Вопрос?"})
+        turns.append({"id": f"TURN-{2 * i + 2:04d}", "role": "client", "text": text})
+    (folder / "transcript.jsonl").write_text(
+        "\n".join(json.dumps(t, ensure_ascii=False) for t in turns) + "\n", encoding="utf-8"
+    )
+
+
+def test_retracts_count_client_turns_and_a_retraction_wins_over_a_gap(tmp_path: Path) -> None:
+    _dialog(
+        tmp_path,
+        "M2",
+        "dev-01-cooperative-r1",
+        [
+            "Записываются по телефону.",
+            "Не знаю, вы что-то перепутали — я такого не говорил.",  # both lists: retract wins
+            "Пока не решил.",
+        ],
+    )
+    _dialog(tmp_path, "B3", "dev-01-cooperative-r1", ["Да, так и есть."])
+    rows = {r["method"]: r for r in context.retracts(tmp_path)}
+    assert rows["M2"] == {
+        "method": "M2",
+        "case": "dev-01-cooperative-r1",
+        "client_turns": 3,
+        "retract_turns": 1,
+        "gap_turns": 1,
+        "retract_ids": "TURN-0004",
+    }
+    assert rows["B3"]["retract_turns"] == 0
+    path = tmp_path / "retract.csv"
+    context.write_retracts(list(rows.values()), path)
+    summary = context.retract_summary(path)
+    assert summary["M2"] == {"runs": 1, "with_retract": 1, "share": 1.0}
+    assert summary["B3"]["with_retract"] == 0
+
+
+def test_the_saved_dev_files_give_the_numbers_of_the_journal() -> None:
+    """Journal 29.12 and plan 4a: 1 of 45 dialogs with a retraction (M2), B1 ~16% shared."""
+    back = context.retract_summary(REPORTS / "sim-retract-2026-12-29.csv")
+    assert sum(v["with_retract"] for v in back.values()) == 1 and back["M2"]["with_retract"] == 1
+    shared = context.shared_summary(REPORTS / "budget-2026-12-24-polza-dev-shared.csv")
+    assert shared["B1"] == {"matched": 113, "shared": 18, "share": pytest.approx(0.1593)}
+    pilot = context.pilot(
+        REPORTS / "results-2026-11-04-free-t306-human-dev01.csv",
+        REPORTS / "results-2026-11-04-free-t306-sim-dev01.csv",
+    )
+    assert (pilot["human_recall"], pilot["sim_recall"]) == (0.0, 0.8)
+    expert = context.expert_summary(ROOT / "evals/validity/expert/expert-reqexpert.csv")
+    assert expert["verdict"] == "rework" and set(expert["scores"]) == {
+        "trace",
+        "impact",
+        "complete",
+        "clear",
+    }
+
+
+def test_a_report_without_the_files_says_which_flag_is_missing(tmp_path: Path) -> None:
+    lines = report._context_lines({})
+    text = "\n".join(lines)
+    for flag in ("--pilot", "--budget", "--retracts", "--expert"):
+        assert flag in text

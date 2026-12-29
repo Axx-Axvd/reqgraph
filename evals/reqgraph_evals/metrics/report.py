@@ -292,11 +292,13 @@ def build(
     *,
     judge: Mapping[str, Any] | None = None,
     correction: Sequence[Mapping[str, str]] | None = None,
-    inputs: Mapping[str, str] | None = None,
+    inputs: Mapping[str, str | list[str]] | None = None,
     grounded: Sequence[Mapping[str, str]] | None = None,
+    context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The whole report of one matrix as a JSON-ready dict (`VERSION`); `inputs` — the paths of
-    the judge and correction files, for the line that rebuilds the report."""
+    the input files, for the line that rebuilds the report; `context` — what goes next to the
+    conclusions (`metrics/context.py`): shared matches, retractions, the T-306 pilot, T-607."""
 
     def joined(rows: Sequence[Mapping[str, str]]) -> list[dict[str, str]]:
         return with_grounded(rows, grounded) if grounded else [dict(r) for r in rows]
@@ -337,6 +339,7 @@ def build(
         "it_levels": by_it_level(rows),
         "ablations": ablations(rows),
         "judge": judge_context(judge) if judge else None,
+        "context": {k: (context or {}).get(k) for k in ("shared", "retracts", "pilot", "expert")},
     }
 
 
@@ -378,7 +381,11 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
         "",
         f"Воспроизвести: `uv run reqgraph-evals stats report "
         f"{' '.join('evals/reports/' + s for s in report['sources'])} --name {name}"
-        + "".join(f" --{k} {v}" for k, v in report.get("inputs", {}).items())
+        + "".join(
+            f" --{k} {v}"
+            for k, vs in report.get("inputs", {}).items()
+            for v in (vs if isinstance(vs, list) else [vs])
+        )
         + "` (без сети).",
         "",
         "## Подтверждающие сравнения",
@@ -451,9 +458,8 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
         )
     else:
         lines.append("- Согласие судьи (T-608): файл проверки судьи не передан (`--judge`).")
+    lines += _context_lines(report.get("context") or {})
     lines += [
-        "- Все выводы — «на симуляторе заказчика»: сессий с людьми T-609 нет (решение автора "
-        "27.12), разрыв с человеком — пилот T-306 (journal).",
         "- H2 и H3 считаются проверками, которые цикл ремонта сам чинит: выигрыш M1 почти "
         "предопределён (мера T-613 не прошла правило 27.12); внешняя оценка — T-607, описательно.",
         "",
@@ -509,6 +515,69 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
             )
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+EXPERT_POINTS = {
+    "trace": "трассировка",
+    "impact": "взаимное влияние",
+    "complete": "полнота",
+    "clear": "однозначность",
+}
+EXPERT_VERDICT = {"yes": "да", "rework": "после доработки", "no": "нет"}
+
+
+def _context_lines(ctx: Mapping[str, Any]) -> list[str]:
+    """The lines next to the conclusions; each names its file or says that it was not given."""
+    lines = []
+    pilot = ctx.get("pilot")
+    if pilot:
+        lines.append(
+            "- Все выводы — «на симуляторе заказчика»: сессий с людьми T-609 нет (решение автора "
+            f"27.12). Пилот T-306 на одном случае ({pilot['case']}): recall с человеком "
+            f"{_pct(pilot['human_recall'])}, с симулятором {_pct(pilot['sim_recall'])} "
+            f"(`{'`, `'.join(pilot['sources'])}`)."
+        )
+    else:
+        lines.append(
+            "- Все выводы — «на симуляторе заказчика»; файлы пилота T-306 не переданы (`--pilot`)."
+        )
+    shared = ctx.get("shared")
+    if shared:
+        per = "; ".join(
+            f"{m} {shared[m]['shared']} из {shared[m]['matched']} ({_pct(shared[m]['share'])})"
+            for m in _order(list(shared))
+        )
+        lines.append(
+            "- Найденный узел засчитан нескольким эталонам (раздел 4а, совпадения «полностью» "
+            f"вне брифа): {per}. recall такого метода может быть завышен."
+        )
+    else:
+        lines.append("- Засчёт одного узла нескольким эталонам (4а): `--budget` не передан.")
+    back = ctx.get("retracts")
+    if back:
+        per = "; ".join(
+            f"{m} {back[m]['with_retract']} из {back[m]['runs']}" for m in _order(list(back))
+        )
+        lines.append(
+            "- Симулятор отрицает свои прежние слова (список выражений приложения В SRS), "
+            f"прогонов с такой репликой: {per}."
+        )
+    else:
+        lines.append("- Отрицания симулятора: `--retracts` не передан.")
+    expert = ctx.get("expert")
+    if expert:
+        scores = ", ".join(
+            f"{EXPERT_POINTS.get(k, k)} {v} из 2" for k, v in expert["scores"].items()
+        )
+        r = expert["remarks"]
+        lines.append(
+            f"- Рядом с H2 и H3 — T-607, один специалист на одном dev-случае: {scores}; замечаний "
+            f"критичных {r['critical']}, существенных {r['major']}, мелких {r['minor']}; итог — "
+            f"{EXPERT_VERDICT.get(expert['verdict'], expert['verdict'])} (`{expert['source']}`)."
+        )
+    else:
+        lines.append("- T-607: форма специалиста не передана (`--expert`).")
+    return lines
 
 
 def recall_chart(report: Mapping[str, Any]) -> str:

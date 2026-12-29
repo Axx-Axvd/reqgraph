@@ -7,7 +7,14 @@
   "inputs": {
     "judge": "evals/reports/judge-validity-2026-12-27-full-claude.json",
     "correction": "evals/reports/correction-2026-12-24-polza-dev-shared.csv",
-    "grounded": "evals/reports/grounded-2026-12-24-polza-dev-shared.csv"
+    "grounded": "evals/reports/grounded-2026-12-24-polza-dev-shared.csv",
+    "budget": "evals/reports/budget-2026-12-24-polza-dev-shared.csv",
+    "retracts": "evals/reports/sim-retract-2026-12-29.csv",
+    "expert": "evals/validity/expert/expert-reqexpert.csv",
+    "pilot": [
+      "evals/reports/results-2026-11-04-free-t306-human-dev01.csv",
+      "evals/reports/results-2026-11-04-free-t306-sim-dev01.csv"
+    ]
   },
   "scenarios": 3,
   "runs": 45,
@@ -553,6 +560,88 @@
       "B1": 0.75,
       "B2": 0.8997,
       "B3": 0.5833
+    }
+  },
+  "context": {
+    "shared": {
+      "M2": {
+        "matched": 193,
+        "shared": 0,
+        "share": 0.0
+      },
+      "M1": {
+        "matched": 123,
+        "shared": 2,
+        "share": 0.0163
+      },
+      "B1": {
+        "matched": 113,
+        "shared": 18,
+        "share": 0.1593
+      },
+      "B2": {
+        "matched": 104,
+        "shared": 0,
+        "share": 0.0
+      },
+      "B3": {
+        "matched": 137,
+        "shared": 0,
+        "share": 0.0
+      }
+    },
+    "retracts": {
+      "B1": {
+        "runs": 9,
+        "with_retract": 0,
+        "share": 0.0
+      },
+      "B2": {
+        "runs": 9,
+        "with_retract": 0,
+        "share": 0.0
+      },
+      "B3": {
+        "runs": 9,
+        "with_retract": 0,
+        "share": 0.0
+      },
+      "M1": {
+        "runs": 9,
+        "with_retract": 0,
+        "share": 0.0
+      },
+      "M2": {
+        "runs": 9,
+        "with_retract": 1,
+        "share": 0.111111
+      }
+    },
+    "pilot": {
+      "case": "dev-01-cooperative-M2-human-r1",
+      "human_recall": 0.0,
+      "sim_recall": 0.8,
+      "human_turns": 15.0,
+      "sim_turns": 13.0,
+      "sources": [
+        "results-2026-11-04-free-t306-human-dev01.csv",
+        "results-2026-11-04-free-t306-sim-dev01.csv"
+      ]
+    },
+    "expert": {
+      "scores": {
+        "trace": 1,
+        "impact": 1,
+        "complete": 1,
+        "clear": 1
+      },
+      "remarks": {
+        "critical": 2,
+        "major": 3,
+        "minor": 1
+      },
+      "verdict": "rework",
+      "source": "expert-reqexpert.csv"
     }
   }
 }
