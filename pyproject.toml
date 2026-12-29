@@ -27,7 +27,7 @@ dev = [
     "pytest-recording==0.15.0",
     "pytest-socket==0.8.1",
     "ruff==0.17.8",
-    "types-pyyaml==6.0.12.20260906",
+    "types-pyyaml==6.0.12.20261220",
 ]
 
 [tool.ruff]
