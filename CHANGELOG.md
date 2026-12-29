@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: the S6 models are frozen — the polza profile of roles.yaml is hashed, a test turns red on its change and `matrix --final` refuses another profile or hash and writes the hash into its stamp; `stats power` refuses a file without paired scenarios (T-601, T-614)
 - evals: results.csv records how matching picked the judge's candidates (`match_top_k`, `match_floor`), and the matrix summary warns which methods have failed runs left out of the means
 - evals: `reqgraph-evals stats report` — the S6 report by the analysis plan (H1a–H3 with Holm, sensitivity checks, tables, charts) and the public /eval page built from it; until the final matrix it shows the dev run of 24.12 marked as not a result (T-605)
 - evals: `grounded` and `assumptions` in results.csv and the method summary — the share of requirements (assumptions left out) derived from a client turn or the brief, counted by code; `reqgraph-evals grounded <results>` counts it from the projects of a saved matrix; the S6 report and /eval show it with the share of assumptions, of requirements from the brief only and requirements per hidden one found (`stats report --grounded` for runs scored before) (T-611)
