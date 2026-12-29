@@ -48,3 +48,7 @@ evals/validity/judge/.key.csv
 evals/validity/judge-full/.key.csv
 evals/validity/models/.sample.json
 evals/validity/simulator/.key-extra.csv
+
+# T-607: the exported documents and the zip for the specialist live in the project files, not in git
+evals/validity/expert/docs/
+evals/validity/expert/package.zip
