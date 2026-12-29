@@ -154,6 +154,9 @@ class Result:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float = 0.0
+    # the rate the roubles of cost_usd were counted by and its source (`ЦБ 2027-01-24`), T-602
+    rub_per_usd: float | None = None
+    rate_source: str = ""
     minutes: float = 0.0
     error: str = ""
     # scored again from the kept project after the scoring itself failed (author 24.12): the same

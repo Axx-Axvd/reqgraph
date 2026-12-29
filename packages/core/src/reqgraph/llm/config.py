@@ -209,4 +209,10 @@ def load_roles(path: Path | None = None) -> RolesConfig:
         raise ConfigError(f"{source}: {exc}") from exc
     if (usd := os.environ.get("REQGRAPH_RUN_BUDGET_USD")) is not None:
         cfg.budget = Budget(run_usd=float(usd), run_tokens=cfg.budget.run_tokens)
+    # the day's rate set by the launch (the S6 matrix, T-602): roles.yaml itself stays frozen
+    if (rate := os.environ.get("REQGRAPH_RUB_PER_USD")) is not None:
+        value = float(rate)
+        if value <= 0:
+            raise ConfigError(f"REQGRAPH_RUB_PER_USD={rate}: курс должен быть больше нуля")
+        cfg.rub_per_usd = value
     return cfg
