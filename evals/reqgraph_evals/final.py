@@ -61,7 +61,7 @@ def frozen_view(roles: dict[str, object], profile: str) -> dict[str, object]:
     ladders = profiles.get(profile) if isinstance(profiles, dict) else None
     if not isinstance(ladders, dict):
         return {}
-    models = sorted({m for ladder in ladders.values() for m in ladder})
+    ladder_models = {m for ladder in ladders.values() for m in ladder}
     providers = roles.get("providers") or {}
     prices = roles.get("prices") or {}
     settings = roles.get("model_settings") or {}
@@ -69,7 +69,8 @@ def frozen_view(roles: dict[str, object], profile: str) -> dict[str, object]:
     assert isinstance(providers, dict) and isinstance(prices, dict)
     assert isinstance(settings, dict) and isinstance(embeddings, dict)
     embedding = embeddings.get(profile)
-    used = sorted({m.split("/", 1)[0] for m in [*models, *([embedding] if embedding else [])]})
+    models = sorted(ladder_models | ({embedding} if isinstance(embedding, str) else set()))
+    used = sorted({m.split("/", 1)[0] for m in models})
     return {
         "profile": ladders,
         "providers": {p: providers.get(p) for p in used},

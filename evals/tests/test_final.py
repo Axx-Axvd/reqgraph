@@ -186,3 +186,14 @@ def test_the_cli_refuses_the_final_matrix_while_a_lock_is_shut(root: Path, plan:
     assert refused.exit_code == 2 and "не утверждён" in refused.output
     unnamed = CliRunner().invoke(app, args)
     assert unnamed.exit_code == 2 and "перечисляются явно" in unnamed.output
+
+
+def test_the_rescore_of_a_final_launch_needs_the_frozen_profile(tmp_path: Path) -> None:
+    from reqgraph_evals.cli import app
+    from typer.testing import CliRunner
+
+    progress = tmp_path / "results-x.progress.jsonl"
+    progress.write_text("", encoding="utf-8")
+    args = ["matrix-rescore", str(progress), "--match", "x", "--profile", "cheap", "--final"]
+    refused = CliRunner().invoke(app, args)
+    assert refused.exit_code == 2 and "замороженном профиле polza" in refused.output

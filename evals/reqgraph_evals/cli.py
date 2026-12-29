@@ -1055,7 +1055,7 @@ def matrix_rescore_cmd(
     stem = progress.name.removesuffix(".progress.jsonl")
     if final:
         test = sorted({r.scenario for r, _ in harness._read_progress(progress).values()})
-        found = final_locks.problems(test)
+        found = final_locks.problems(test, profile=profile)
         if found:
             typer.echo("--final: пересчёт не запускается:", err=True)
             for problem in found:
