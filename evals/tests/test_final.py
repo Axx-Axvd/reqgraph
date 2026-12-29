@@ -94,6 +94,39 @@ def test_the_plan_must_be_approved_and_committed(root: Path, plan: Path) -> None
     assert "не утверждён" in found[0] and "не закоммичен" in found[1]
 
 
+def test_roles_yaml_holds_the_models_frozen_for_s6() -> None:
+    """T-601: a change of the S6 profile in roles.yaml turns CI red until a new version."""
+    assert final.models_sha256() == final.MODELS_FROZEN_SHA256
+
+
+def test_only_the_frozen_profile_counts_and_the_rate_is_not_part_of_it(tmp_path: Path) -> None:
+    roles = tmp_path / "roles.yaml"
+    text = final.ROLES_YAML.read_text(encoding="utf-8")
+    roles.write_text(text.replace("rub_per_usd: 80", "rub_per_usd: 101.5"), encoding="utf-8")
+    assert final.models_sha256(roles) == final.MODELS_FROZEN_SHA256
+    other = text.replace(
+        '"*": [openrouter/deepseek/deepseek-v4-flash]   # every call',
+        '"*": [openrouter/deepseek/deepseek-v4-pro]   # every call',
+    )
+    assert other != text
+    roles.write_text(other, encoding="utf-8")
+    assert final.models_sha256(roles) == final.MODELS_FROZEN_SHA256
+    changed = text.replace("polza/qwen/qwen3.8-27b]", "polza/qwen/qwen3.9-32b]", 1)
+    assert changed != text
+    roles.write_text(changed, encoding="utf-8")
+    assert final.models_sha256(roles) != final.MODELS_FROZEN_SHA256
+
+
+def test_the_final_matrix_needs_the_frozen_profile_and_models(
+    root: Path, plan: Path, tmp_path: Path
+) -> None:
+    found = final.problems(["test-01"], root=root, plan=plan, committed=ok, profile="cheap")
+    assert len(found) == 1 and "замороженном профиле polza" in found[0]
+    found = final.problems(["test-01"], root=root, plan=plan, committed=ok, frozen="0" * 64)
+    assert len(found) == 1 and "изменён после заморозки" in found[0]
+    assert final.stamp(root=root, plan=plan).models_sha256 == final.MODELS_FROZEN_SHA256
+
+
 def test_git_clean_needs_the_committed_version_on_disk(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()

@@ -437,7 +437,7 @@ def matrix_cmd(
     stamp = None
     if final:
         plan_path = plan or final_locks.PLAN
-        found = final_locks.problems(names, root=root, plan=plan_path)
+        found = final_locks.problems(names, root=root, plan=plan_path, profile=profile)
         if found:
             typer.echo("--final: финальная матрица не запускается:", err=True)
             for problem in found:
@@ -1228,6 +1228,13 @@ def stats_power_cmd(
         raise typer.Exit(2)
     alt = cast("stats.Alternative", alternative)
     sp = stats.spread(stats.read_rows(results), metric, a, b)
+    if sp.scenarios < 2:  # a budget summary or a wrong column: no difference to speak of
+        typer.echo(
+            f"нет сценариев, где у {a} и {b} есть {metric} (нужно хотя бы 2): "
+            f"{sp.scenarios}; нужен results-*.csv матрицы",
+            err=True,
+        )
+        raise typer.Exit(2)
     lines = [
         f"# Мощность: {metric}, {a} − {b} (T-614)",
         "",
