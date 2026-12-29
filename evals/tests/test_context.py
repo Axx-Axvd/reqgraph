@@ -115,9 +115,15 @@ def test_the_column_written_at_scoring_gives_the_budget_numbers_on_dev() -> None
     from reqgraph_evals import scenario as scenario_files
     from reqgraph_evals.metrics.recall import shared_matches
 
-    results = list(csv.DictReader((REPORTS / "results-2026-12-24-polza-dev-shared.csv").open()))
+    results = list(
+        csv.DictReader((REPORTS / "results-2026-12-24-polza-dev-shared.csv").open(encoding="utf-8"))
+    )
     pairs = list(
-        csv.DictReader((REPORTS / "labels/pairs-results-2026-12-24-polza-dev-shared.csv").open())
+        csv.DictReader(
+            (REPORTS / "labels/pairs-results-2026-12-24-polza-dev-shared.csv").open(
+                encoding="utf-8"
+            )
+        )
     )
     in_brief = {
         s: {h.id for h in scenario_files.load_scenario(s).hidden.requirements if h.in_brief}
