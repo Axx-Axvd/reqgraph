@@ -25,6 +25,19 @@ from reqgraph_evals.metrics import stats
 from reqgraph_evals.metrics.context import shared_from_results
 
 VERSION = 1  # the format of the JSON file the /eval page reads; a change of fields = a new version
+# plan 9 (items 2, 3, 4, 7, 8): limitations that do not depend on the data; the other items are
+# written from the inputs next to them (judge, pilot, 4a, retractions, T-607, ablations)
+LIMITS = (
+    "Общая таксономия эталона, M2 и симулятора (план, 4в): часть выигрыша M2 по recall может быть "
+    "заложена устройством оценки; выводы H1 — «на эталонах, размеченных по 9 областям».",
+    "Поправка судьи (план, 4б): Se и Sp измерены при 3 кандидатах и перенесены на 10 без проверки.",
+    "Судья и симулятор — одна модель (Qwen) от разных провайдеров Polza (план, 4г); модель другой "
+    "семьи не прошла T-610; кто ответил — колонка `upstreams`.",
+    "`grounded` = 100% по построению и выдумки не ловит; обоснованность по смыслу не измерена "
+    "(план, 2).",
+    "Один прогон на случай: разброс одного случая не измерен; мощность оценена по 3 dev-сценариям "
+    "(план, 0 и 5).",
+)
 ALPHA = 0.05  # the family's level (plan, section 2)
 # (hypothesis, metric, a, b, what it says): the confirmatory family, Holm over all rows together
 PLAN: tuple[tuple[str, str, str, str, str], ...] = (
@@ -321,7 +334,7 @@ def build(
     return {
         "version": VERSION,
         "dev": dev,
-        "sources": [p.name for p in paths],
+        "sources": [_source(p) for p in paths],
         "inputs": dict(inputs or {}),
         "scenarios": len({r["scenario"] for r in rows}),
         "runs": len(rows),
@@ -334,6 +347,9 @@ def build(
             "restart": main.restart,
             "not_started": main.not_started,
             "fallback_runs": sum(int(r.get("fallback_calls") or 0) > 0 for r in rows),
+            # edge case of 30.12 (author's decision): the agents stopped on the run budget and
+            # ended with a report; such a run enters as it is, the report names how many
+            "budget_stopped": _budget_stopped(rows),
         },
         "confirmatory": _comparisons(rows, plan, dev=dev),
         "sensitivity": {
@@ -357,6 +373,27 @@ def build(
             else ("budget" if (context or {}).get("shared") else None),
         },
     }
+
+
+def _budget_stopped(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """Runs whose agents stopped on the run budget (`stops` budget@<node>), by method in the
+    order of the matrix; a method without such runs is left out."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        if any(s.startswith("budget@") for s in str(r.get("stops") or "").split(";")):
+            counts[r["method"]] = counts.get(r["method"], 0) + 1
+    order = {m: i for i, m in enumerate(METHODS)}
+    return dict(sorted(counts.items(), key=lambda kv: order.get(kv[0], len(order))))
+
+
+def _source(path: Path) -> str:
+    """A results file as the report names it: relative to evals/reports (the final matrix lies in
+    its final/ folder), or just the name of a file elsewhere."""
+    reports = Path(__file__).resolve().parents[2] / "reports"
+    try:
+        return path.resolve().relative_to(reports).as_posix()
+    except ValueError:
+        return path.name
 
 
 # --- Markdown and SVG --------------------------------------------------------------------------
@@ -433,6 +470,15 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
         f"Упавшие прогоны с метрикой 0: {sel['failed_as_zero']}; ждут перезапуска после первого "
         f"сбоя провайдера: {sel['restart']}; не начаты из-за лимита $: {sel['not_started']}; "
         f"с запасной моделью: {sel['fallback_runs']}.",
+        *(
+            [
+                "Остановлены бюджетом прогона (входят как есть): "
+                + ", ".join(f"{m} {n}" for m, n in stopped.items())
+                + "."
+            ]
+            if (stopped := sel.get("budget_stopped"))
+            else []
+        ),
         "",
         "### Проверка устойчивости (раздел 4 плана)",
         "",
@@ -478,6 +524,7 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
     lines += [
         "- H2 и H3 считаются проверками, которые цикл ремонта сам чинит: выигрыш M1 почти "
         "предопределён (мера T-613 не прошла правило 27.12); внешняя оценка — T-607, описательно.",
+        *(f"- {limit}" for limit in LIMITS),
         "",
         "## Методы (описательно)",
         "",

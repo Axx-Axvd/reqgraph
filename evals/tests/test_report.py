@@ -184,19 +184,28 @@ def test_judge_context_and_files_for_the_page(tmp_path: Path) -> None:
     assert "<svg" in report.effects_chart(out)
 
 
-def test_the_page_data_matches_the_committed_dev_report() -> None:
-    """apps/web/src/data/eval.json is the dev report of 24.12, rebuilt by the same code."""
+def test_the_page_data_matches_the_committed_report() -> None:
+    """apps/web/src/data/eval.json is a committed S6 report (dev 24.12, then the final matrix of
+    30.12), rebuilt by the same code; grounded and budget files only for runs scored before them."""
     root = Path(__file__).resolve().parents[2]
     committed = json.loads((root / "apps/web/src/data/eval.json").read_text(encoding="utf-8"))
     inputs = committed["inputs"]
+
+    def rows(key: str) -> list[dict[str, str]] | None:
+        if key not in inputs:
+            return None
+        return list(csv.DictReader((root / inputs[key]).open(encoding="utf-8")))
+
     rebuilt = report.build(
         [root / "evals/reports" / s for s in committed["sources"]],
         judge=json.loads((root / inputs["judge"]).read_text(encoding="utf-8")),
-        correction=list(csv.DictReader((root / inputs["correction"]).open(encoding="utf-8"))),
+        correction=rows("correction"),
         inputs=inputs,
-        grounded=list(csv.DictReader((root / inputs["grounded"]).open(encoding="utf-8"))),
+        grounded=rows("grounded"),
         context={
-            "shared": context.shared_summary(root / inputs["budget"]),
+            "shared": (
+                context.shared_summary(root / inputs["budget"]) if "budget" in inputs else None
+            ),
             "retracts": context.retract_summary(root / inputs["retracts"]),
             "pilot": context.pilot(*(root / p for p in inputs["pilot"])),
             "expert": context.expert_summary(root / inputs["expert"]),
@@ -242,3 +251,25 @@ def test_a_report_without_ablations_says_they_were_not_run(tmp_path: Path) -> No
     assert out["ablations"] == []
     text = report.markdown(out, name="x")
     assert "## Абляции\n\n" + report.NO_ABLATIONS in text
+
+
+def test_runs_stopped_by_the_run_budget_are_counted_by_method_and_kept(tmp_path: Path) -> None:
+    """Edge case of 30.12 (author's decision): a run whose agents stopped on the run budget ends
+    with a report and enters the analysis as it is; the report names how many there are."""
+    path = _write(tmp_path, "test")
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    for row in rows:
+        row["stops"] = ""
+    rows[0]["stops"] = "budget@modeler"  # M2 of the first scenario
+    rows[1]["stops"] = "budget@analyst"  # M1 of the first scenario
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, [*FIELDS, "stops"])
+        w.writeheader()
+        w.writerows(rows)
+    out = report.build([path])
+    assert out["selection"]["budget_stopped"] == {"M2": 1, "M1": 1}
+    assert out["selection"]["failed_as_zero"] == 0  # not a failure: the run stays as it is
+    text = report.markdown(out, name="n")
+    assert "Остановлены бюджетом прогона (входят как есть): M2 1, M1 1." in text
+    plain = report.build([_write(tmp_path, "b")])
+    assert "Остановлены бюджетом" not in report.markdown(plain, name="b")
