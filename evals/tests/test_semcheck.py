@@ -152,7 +152,8 @@ def test_matching_by_place_and_type_and_the_baseline() -> None:
     d = semcheck.Defect(
         "x#D1", "contradiction", "t", ["FR-020"], ["FR-002"], ["contradiction", "unsupported"]
     )
-    assert semcheck.hits(remark("contradiction", ["FR-002", "FR-007"]), d)
+    assert semcheck.hits(remark("contradiction", ["FR-002", "FR-020"]), d)
+    assert not semcheck.hits(remark("contradiction", ["FR-002", "FR-007"]), d)
     assert semcheck.hits(remark("unsupported", ["FR-020"]), d)
     assert not semcheck.hits(remark("unsupported", ["FR-002"]), d)
     assert not semcheck.hits(remark("vague", ["FR-020"]), d)
@@ -248,3 +249,45 @@ async def test_estimate_needs_no_model(tmp_path: Path) -> None:
     e = semcheck.estimate(out)
     assert e["calls"] == 2 * len(semcheck.ARMS) * semcheck.REPEATS
     assert 0 < e["log_rub"] < e["key_rub"]
+
+
+def test_a_wide_remark_finds_nothing_and_one_remark_finds_one_defect() -> None:
+    a = semcheck.Defect("x#D1", "unsupported", "t", ["FR-020"], accept=["unsupported"])
+    b = semcheck.Defect("x#D2", "unsupported", "t", ["FR-021"], accept=["unsupported"])
+    c = semcheck.Defect("x#D3", "contradiction", "t", ["FR-022"], ["FR-002"], ["contradiction"])
+    wide = remark("unsupported", ["FR-020", "FR-021"])
+    assert not semcheck.hits(wide, a) and not semcheck.hits(wide, b)
+    assert not semcheck.hits(remark("contradiction", ["FR-022", "FR-002", "FR-003"]), c)
+    assert not semcheck.hits(remark("contradiction", ["FR-002", "FR-003"]), c)  # the twin is named
+    s = semcheck.score([wide, remark("unsupported", ["FR-020"])] * 2, [a, b], [], {})
+    assert (s.found, s.eligible) == (1, 2)
+
+
+def test_a_document_with_nothing_to_find_is_left_out_of_recall() -> None:
+    none = [semcheck.Score(0, 0, 1, 1, 1)] * semcheck.REPEATS
+    some4 = [semcheck.Score(2, 2, 2, 0, 0)] * semcheck.REPEATS
+    some0 = [semcheck.Score(2, 0, 2, 2, 2)] * semcheck.REPEATS
+    result = {"A4": {"g": some4, "d": none}, "A0": {"g": some0, "d": none}}
+    decision = semcheck.decide(result, {"g": "garage61", "d": "dev-01"}, {"A0": 0, "A4": 0})
+    assert decision.numbers["recall_A4"] == 1.0
+    assert semcheck.decide(
+        result, {"g": "garage61", "d": "dev-01"}, {"A0": 3, "A4": 0}
+    ).outcome == ("нет вывода")
+
+
+def test_vague_edits_read_like_russian_and_skip_numbered_titles() -> None:
+    assert semcheck._vague_quantity("иначе 250 рублей") is None  # no word that fixes the case
+    assert semcheck._vague_quantity("за 24 часа") is None  # «несколько часа» would show the edit
+    m = semcheck._vague_quantity("в размере 10 рублей")
+    assert (
+        m is not None
+        and semcheck._to_vague("в размере 10 рублей", m) == "в размере нескольких рублей"
+    )
+    doc = semcheck.load_doc(semcheck.GARAGE61, "garage61")
+    variant, defects = semcheck.inject(doc, 7)
+    for d in defects:
+        node = variant.by_id().get(d.location[0], {})
+        if d.type == "vague":
+            assert not re.search(r"\d", node["title"])
+        if d.type == "unsupported":
+            assert "вручную" not in " ".join(node["acceptance"])

@@ -39,6 +39,7 @@ from reqgraph.checks.runner import run_checks
 from reqgraph.checks.text import normalize
 from reqgraph.dsl.readers import model_readers
 from reqgraph.graph.store import FileStore
+from reqgraph.llm.config import load_roles
 from reqgraph.llm.prompts import Prompt, read_prompt
 from reqgraph.llm.router import CHARS_PER_TOKEN, CallStats, structured
 
@@ -168,20 +169,44 @@ UNSUPPORTED: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         ("видео",),
     ),
 )
-# «5 шагов» -> «несколько шагов»: after these words the genitive «нескольких» (protocol, section 3)
-_GENITIVE = (
-    "менее",
-    "более",
-    "дольше",
-    "больше",
-    "меньше",
-    "позднее",
-    "раньше",
-    "течение",
-    "от",
-    "до",
-    "чем",
+# «5 шагов» -> «несколько шагов»: the word before the number decides the case; a number after
+# any other word is not used, so the edit does not show by its grammar (protocol, section 3)
+_GENITIVE = frozenset(
+    [
+        "менее",
+        "более",
+        "дольше",
+        "больше",
+        "меньше",
+        "позднее",
+        "раньше",
+        "течение",
+        "от",
+        "до",
+        "размере",
+        "истечении",
+        "после",
+        "около",
+        "свыше",
+    ]
 )
+_ACCUSATIVE = frozenset(
+    ["за", "на", "через", "в", "чем", "превышает", "составляет", "занимает", "каждые", "первые"]
+)
+# acceptance of the bank's requirements, in the style of their neighbours (no mark of their own)
+ACCEPTANCE: dict[str, str] = {
+    "Уведомления в Telegram": "при смене статуса в Telegram-бот приходит сообщение со статусом",
+    "Выгрузка в 1С": "в 23:00 в 1С:Бухгалтерии появляются все операции за день",
+    "Интерфейс на двух языках": "все экраны можно переключить на английский и казахский язык",
+    "Бонусные баллы": "после оплаты заказа на счёт клиента начисляется 5% его суммы баллами",
+    "Вход через Госуслуги": "пользователь входит в систему по учётной записи Госуслуг без пароля",
+    "Прогноз загрузки": "каждый понедельник руководитель получает PDF-отчёт с прогнозом на месяц",
+    "Голосовой помощник": "заявку, принятую голосовым помощником, видно в системе без участия "
+    "сотрудника",
+    "Исполнитель на карте": "клиент видит на карте точку исполнителя, она обновляется раз в минуту",
+    "Журнал действий 5 лет": "журнал действий за любой период выгружается в файл Excel",
+    "Видеозвонок": "из личного кабинета клиент начинает видеозвонок с сотрудником",
+}
 
 
 # --- documents and their defects ---------------------------------------------------------
@@ -273,12 +298,19 @@ def _next_id(doc: Doc, kind: str) -> str:
 def _vague_quantity(text: str) -> re.Match[str] | None:
     """A number of five or more with a word unit: its noun is genitive plural, as after
     «несколько»."""
-    return next((m for m in quantities(text) if m.group(2) != "%" and int(m.group(1)) >= 5), None)
+    for m in quantities(text):
+        n = int(m.group(1))
+        plural = n % 10 in (0, 5, 6, 7, 8, 9) or n % 100 in (11, 12, 13, 14)
+        before = text[: m.start()].split()
+        word = before[-1].lower().strip("(«,") if before else ""
+        if m.group(2) != "%" and n >= 5 and plural and word in _GENITIVE | _ACCUSATIVE:
+            return m
+    return None
 
 
 def _to_vague(text: str, m: re.Match[str]) -> str:
     before = text[: m.start()].split()
-    word = "нескольких" if before and before[-1].lower() in _GENITIVE else "несколько"
+    word = "нескольких" if before[-1].lower().strip("(«,") in _GENITIVE else "несколько"
     return text[: m.start()] + word + text[m.start(1) + len(m.group(1)) :]
 
 
@@ -383,6 +415,11 @@ def inject(doc: Doc, seed: int) -> tuple[Doc, list[Defect]]:
     # 2. vague: «за 5 шагов» becomes «за несколько шагов», the acceptance with the number goes
     pool = [x for x in out.all_reqs() if x["id"][:2] in ("FR", "UR", "BR") and free(x)]
     pool = [x for x in pool if _vague_quantity(x.get("statement", ""))]
+    pool = [
+        x
+        for x in pool  # the title and a goal's measure would keep the number the statement lost
+        if not re.search(r"\d", x.get("title", "")) and not x.get("goal_metric")
+    ]
     rng.shuffle(pool)
     for node in pool[:n]:
         found = _vague_quantity(node["statement"])
@@ -393,10 +430,6 @@ def inject(doc: Doc, seed: int) -> tuple[Doc, list[Defect]]:
             node["acceptance"] = [a for a in node["acceptance"] if found.group(1) not in a] or [
                 "результат устраивает заказчика"
             ]
-        if isinstance(node.get("goal_metric"), dict) and found.group(1) in str(
-            node["goal_metric"].get("target")
-        ):
-            node["goal_metric"]["target"] = "ниже, чем сейчас"
         used.add(node["id"])
         defects.append(
             Defect(
@@ -478,9 +511,7 @@ def inject(doc: Doc, seed: int) -> tuple[Doc, list[Defect]]:
             "statement": statement,
             "priority": "should",
             "area": "scenarios",
-            "acceptance": [
-                statement.removeprefix("Система должна ").rstrip(".") + " — проверяется вручную"
-            ],
+            "acceptance": [ACCEPTANCE[title]],
             "derived_from": [turn],
         }
         if sibling is not None:  # traced like its neighbour, so the trace checks stay quiet
@@ -615,6 +646,13 @@ def package(doc: Doc, order_seed: int) -> Package:
     items = []
     for _, node in shown:
         metric = node.get("metric") or {}
+        goal = node.get("goal_metric") or {}
+        if goal:  # BR: the goal's measure is part of what a checker reads
+            metric = {
+                "name": goal.get("name", ""),
+                "threshold": f"с {goal.get('baseline', '—')} до {goal.get('target', '')}",
+                "unit": f"{goal.get('unit', '')} {goal.get('horizon') or ''}".strip(),
+            }
         items.append(
             {
                 "id": to_pkg[node["id"]],
@@ -694,7 +732,7 @@ def accepted(remarks: Sequence[Mapping[str, Any]], doc: Doc) -> list[dict[str, A
         kind = r["type"]
         if kind == "other":
             continue
-        if kind == "contradiction" and not (rq and len(rq) + len(tr) >= 2):
+        if kind == "contradiction" and not (rq and len(set(rq)) + len(set(tr)) >= 2):
             continue
         if kind == "unsupported" and not rq:
             continue
@@ -720,18 +758,26 @@ def accepted(remarks: Sequence[Mapping[str, Any]], doc: Doc) -> list[dict[str, A
 def hits(remark: Mapping[str, Any], defect: Defect, turn_text: str = "") -> bool:
     """Place and type: the protocol's matching rule, by code."""
     kind = remark["type"]
-    if kind not in defect.accept:
+    if kind not in defect.accept or not narrow(remark):
         return False
     rq = set(remark["requirements"])
     if defect.type == "omission":
+        quote = " ".join(normalize(remark.get("quote", "")).split())
         return defect.location[0] in remark["turns"] or (
-            bool(turn_text)
-            and _contains(turn_text, remark.get("quote", ""))
-            and len(remark.get("quote", "")) >= 20
+            bool(turn_text) and len(quote) >= 20 and _contains(turn_text, quote)
         )
-    if defect.type == "contradiction" and kind == "contradiction":
-        return bool(rq & (set(defect.location) | set(defect.partner)))
     return bool(rq & set(defect.location))
+
+
+def narrow(remark: Mapping[str, Any]) -> bool:
+    """A remark that names one place: two references for a contradiction, one otherwise. A wide
+    list of ids is not a finding (protocol, 4.3), for every cell, filtered or not."""
+    rq, tr = set(remark["requirements"]), set(remark["turns"])
+    if remark["type"] == "contradiction":
+        return len(rq) + len(tr) <= 2
+    if remark["type"] == "omission":
+        return len(tr) <= 1
+    return len(rq) <= 1
 
 
 def same_place(a: Mapping[str, Any], b: Mapping[str, Any]) -> bool:
@@ -796,7 +842,18 @@ def score(
     pool = eligible(defects, baseline)
     if remarks is None:
         return Score(len(pool), 0, 0, 0, 0, failed=True)
-    found = {d.id for d in pool for r in remarks if hits(r, d, turn_texts.get(d.location[0], ""))}
+    found: set[str] = set()
+    for r in remarks:  # a remark credits one defect: the first in the key it hits, not yet found
+        d = next(
+            (
+                d
+                for d in pool
+                if d.id not in found and hits(r, d, turn_texts.get(d.location[0], ""))
+            ),
+            None,
+        )
+        if d is not None:
+            found.add(d.id)
     any_defect = [
         r for r in remarks if any(hits(r, d, turn_texts.get(d.location[0], "")) for d in defects)
     ]
@@ -862,6 +919,7 @@ async def run(
     spent = sum(float(r.get("cost_usd", 0.0)) for r in done.values())
     docs = {n: {k: load_doc(out / n / k, n) for k in KINDS} for n in key}
     prompt_hash = prompt().hash
+    cfg = load_roles()
     for name, kind, arm, repeat in plan(list(key), arms):
         if progress_key(name, kind, arm, repeat) in done:
             continue
@@ -886,6 +944,11 @@ async def run(
             "served_model": ",".join(sorted({c.served_model for c in calls if c.served_model})),
             "upstream": ",".join(sorted({c.upstream for c in calls if c.upstream})),
             "fallback": any(c.fallback for c in calls),
+            "provider": (ARMS[arm] if model is None else model.system).split("/")[0],
+            "temperature": cfg.temperature(ROLE),
+            "seed": cfg.defaults.seed,
+            "timeout_s": TIMEOUT_S,
+            "order_seed": repeat,
             "prompt_hash": prompt_hash,
             "package_hash": pkg.hash,
             "input_tokens": sum(c.input_tokens for c in calls),
@@ -956,27 +1019,46 @@ class Decision:
     numbers: dict[str, float]
 
 
+def failed_calls(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """Failed calls of each arm, on originals and variants (protocol, 4.6)."""
+    return {
+        arm: sum(
+            r["arm"] == arm and (r["remarks"] is None or bool(r.get("fallback"))) for r in rows
+        )
+        for arm in ARMS
+    }
+
+
 def decide(
-    result: Mapping[str, Mapping[str, Sequence[Score]]], groups: Mapping[str, str]
+    result: Mapping[str, Mapping[str, Sequence[Score]]],
+    groups: Mapping[str, str],
+    fails: Mapping[str, int] | None = None,
 ) -> Decision:
     a4, a0 = result.get("A4", {}), result.get("A0", {})
     names = sorted(set(a4) & set(a0))
-    fails = {
-        arm: sum(s.failed for v in result.get(arm, {}).values() for s in v) for arm in ("A0", "A4")
-    }
+    if fails is None:
+        fails = {
+            arm: sum(s.failed for v in result.get(arm, {}).values() for s in v)
+            for arm in ("A0", "A4")
+        }
     if any(f > MAX_FAILED for f in fails.values()) or not names:
         return Decision("нет вывода", [f"упавших вызовов: {fails}"], {})
     complete = all(len(a4[n]) == REPEATS and len(a0[n]) == REPEATS for n in names)
     if not complete or len(names) != len(groups):
         return Decision("нет вывода", ["не все вызовы сделаны (лимит или остановка)"], {})
-    rec4, rec0 = doc_means(a4, "recall"), doc_means(a0, "recall")
+    # a document with no defect left in the count says nothing about recall (protocol, 4.4)
+    counted = [n for n in names if all(s.eligible for s in a4[n])]
+    if not counted:
+        return Decision("нет вывода", ["ни одного дефекта в зачёте"], {})
+    rec4 = doc_means({n: a4[n] for n in counted}, "recall")
+    rec0 = doc_means({n: a0[n] for n in counted}, "recall")
     ext4, ext0 = doc_means(a4, "extra_rate"), doc_means(a0, "extra_rate")
-    diff = [rec4[n] - rec0[n] for n in names]
+    diff = [rec4[n] - rec0[n] for n in counted]
     ediff = [ext4[n] - ext0[n] for n in names]
     noise = 2 * statistics.stdev(diff) / len(diff) ** 0.5 if len(diff) > 1 else 0.0
     enoise = 2 * statistics.stdev(ediff) / len(ediff) ** 0.5 if len(ediff) > 1 else 0.0
     by_group: dict[str, list[float]] = {}
-    for n, d in zip(names, diff, strict=True):
+    for n, d in zip(counted, diff, strict=True):
         by_group.setdefault(groups[n], []).append(d)
     numbers = {
         "recall_A4": statistics.fmean(rec4.values()),
@@ -1016,7 +1098,7 @@ def summary_markdown(rows: Sequence[Mapping[str, Any]], out: Path, name: str) ->
     key = read_key(out)
     result = cells(rows, out)
     groups = {n: group_of(n) for n in key}
-    decision = decide(result, groups)
+    decision = decide(result, groups, failed_calls(rows))
     lines = [
         f"# R4: независимый проверяющий смысла — {name}",
         "",
