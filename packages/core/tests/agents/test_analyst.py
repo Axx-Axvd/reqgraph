@@ -9,6 +9,7 @@ import pytest
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from reqgraph.agents.analyst import AnalystDraft, to_patch
+from reqgraph.agents.common import guarded
 from reqgraph.agents.graph import build_graph
 from reqgraph.agents.runtime import RunContext
 from reqgraph.checks.runner import run_checks
@@ -304,3 +305,14 @@ def test_a_requirement_ref_equal_to_an_actor_ref_does_not_break_the_patch() -> N
     result = turns_graph().apply(conversion.patch, actor="agent")
     ur = result.graph.nodes[result.id_map[conversion.refs["ur_book"]]]
     assert ur.actor == result.id_map[conversion.refs["patient"]]  # type: ignore[union-attr]
+
+
+def test_a_link_to_a_shared_ref_goes_to_the_first_item_and_the_guard_drops_a_bad_one() -> None:
+    draft = json.loads(json.dumps(DRAFT))
+    draft["requirements"][0]["ref"] = "patient"  # BR named like the actor
+    draft["requirements"][1]["refines"] = ["patient"]  # so the UR now refines the actor
+    graph = turns_graph()
+    conversion = to_patch(AnalystDraft.model_validate(draft), graph)
+    kept = guarded(conversion.patch, graph, "analyst", [], conversion.dropped)
+    assert any("patient" in d and "повторяется" in d for d in kept.dropped)
+    graph.apply(kept.patch, actor="agent")
