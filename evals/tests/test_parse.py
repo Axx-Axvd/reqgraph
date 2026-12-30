@@ -264,3 +264,17 @@ def test_the_parse_costs_go_to_reports(tmp_path: Path) -> None:
     path = tmp_path / "costs.csv"
     parse.write_costs({"a-P-M1-r1": 0.05, "a-A1-M1-r1": 0.01}, path)
     assert parse.read_costs(path) == {"a-P-M1-r1": 0.05, "a-A1-M1-r1": 0.01}
+
+
+async def test_an_answer_that_does_not_build_is_a_failed_row_with_its_cost(tmp_path: Path) -> None:
+    found = parse.sources(await kept(tmp_path))
+    twice = {
+        "requirements": [ONE_SHOT["requirements"][0]] * 2
+        + [{**ONE_SHOT["requirements"][0], "ref": "fr_other"}]
+    }
+    row = await parse.one_shot(
+        "A0", found[0], tmp_path / "out", profile="free", model=TestModel(custom_output_args=twice)
+    )
+    assert row.error.startswith("сборка: BadPatch") and row.llm_calls == 1
+    assert parse.failed({"method": "A0-M1", "error": row.error})
+    assert (tmp_path / "out" / "A0-M1" / "dev-01-cooperative-r1" / "reqgraph.yaml").is_file()

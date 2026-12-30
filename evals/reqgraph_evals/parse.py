@@ -214,7 +214,12 @@ def build(draft: OneShotDraft, source: Source, target: Path) -> Built:
         AnalystDraft(actors=draft.actors, requirements=draft.requirements), graph
     )
     kept = guarded(requirements.patch, graph, "analyst", [], requirements.dropped)
-    applied = graph.apply(kept.patch, actor="agent")
+    try:
+        applied = graph.apply(kept.patch, actor="agent")
+    except GraphError as exc:  # the answer does not build (a ref given twice): a failed case,
+        # but its call is billed and its row must say so — the project keeps the transcript only
+        store.save(replace(project, graph=graph))
+        return Built(folder, list(kept.dropped), {}, f"сборка: {type(exc).__name__}: {exc}"[:300])
     graph = applied.graph
     ids = {ref: applied.id_map.get(tmp, tmp) for ref, tmp in requirements.refs.items()}
     models = to_models(with_ids(draft, ids), graph, project.files)
