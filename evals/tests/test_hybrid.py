@@ -22,6 +22,9 @@ def rows(hy: list[float], m2: list[float], **extra: str) -> list[dict[str, str]]
                     "it_level": "3",
                     "method": method,
                     "recall_k30": str(x),
+                    **dict.fromkeys(hybrid.DESCRIPTIVE, "0.5"),
+                    "turns": "30",
+                    "stops": "",
                     "error": extra.get(f"error_{method}_{i}", ""),
                     "fallback_calls": "0",
                     "cost_usd": "0.1",
@@ -61,9 +64,26 @@ def test_a_failed_run_counts_as_zero() -> None:
     assert d.by_scenario["dev-01"] == pytest.approx(-0.2)  # 0 − 0,6 in one of three cases
 
 
+def test_a_run_not_started_for_the_limit_is_not_a_pair() -> None:
+    """Protocol, section 4: it is left out, so 8 pairs of 9 give no conclusion, not a zero."""
+    from reqgraph_evals.metrics.harness import LIMIT_SPENT
+
+    data = rows([x - 0.1 for x in BASE], BASE, error_HY_0=f"{LIMIT_SPENT}: $3.0")
+    a, b = hybrid.arms(data)
+    assert a.failed() == [] and hybrid.decide(a, b) == ("нет вывода", "пар 8 из 9")
+
+
+def test_a_finished_run_without_the_metric_is_an_error() -> None:
+    data = rows(BASE, BASE)
+    data[0]["recall_k30"] = ""
+    with pytest.raises(ValueError, match="нет значения recall_k30"):
+        hybrid.diff(*hybrid.arms(data), "recall_k30")
+
+
 def test_the_report_names_the_outcome_and_refuses_test_scenarios(tmp_path: Path) -> None:
     text = hybrid.summary_markdown("x", rows([x + 0.1 for x in BASE], BASE))
     assert "**Итог: лучше**" in text and "| **recall_k30** (решает) | " in text
+    assert "Остановлены бюджетом прогона: HY 0, M2 0" in text and "HY 30,0" not in text
     csv_path = tmp_path / "r.csv"
     data = rows(BASE, BASE)
     data[0]["scenario"] = "test-01"
@@ -75,3 +95,14 @@ def test_the_report_names_the_outcome_and_refuses_test_scenarios(tmp_path: Path)
         w.writerows(data)
     with pytest.raises(SystemExit, match="только на dev"):
         hybrid.main([str(csv_path), "--name", "x", "--out", str(tmp_path)])
+
+
+def test_the_matrix_refuses_the_hybrid_outside_dev() -> None:
+    from reqgraph_evals.cli import app
+    from typer.testing import CliRunner
+
+    out = CliRunner().invoke(
+        app,
+        ["matrix", "--profile", "polza", "--methods", "HY", "--scenarios", "test-01", "--final"],
+    )
+    assert out.exit_code == 2 and "только на dev" in out.output

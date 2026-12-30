@@ -466,6 +466,11 @@ def matrix_cmd(
     if unknown:
         typer.echo(f"--methods: нет методов {', '.join(unknown)}", err=True)
         raise typer.Exit(2)
+    if "HY" in [m.strip() for m in methods.split(",")] and any(
+        not s.startswith("dev-") for s in names
+    ):
+        typer.echo("HY (T-802) — только на dev-сценариях: test закрыты после S6", err=True)
+        raise typer.Exit(2)
 
     levels = _it_levels(it_level)
     cases = [

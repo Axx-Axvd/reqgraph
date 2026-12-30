@@ -16,6 +16,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from reqgraph_evals.metrics.harness import LIMIT_SPENT
+
 PRIMARY = "recall_k30"
 DESCRIPTIVE = ("recall_k12", "recall_k20", "recall", "soundness", "ambiguity", "validity")
 WORST = {"ambiguity": 1.0}  # a failed run gets the worst value: 0, ambiguity 1
@@ -30,6 +32,10 @@ class Arm:
     def failed(self) -> list[str]:
         return [r["run"] for r in self.rows.values() if r.get("error")]
 
+    def budget_stops(self) -> list[str]:
+        """Runs stopped by their own token budget (#235): they count as they are, and are named."""
+        return [r["run"] for r in self.rows.values() if "budget@" in (r.get("stops") or "")]
+
     def fallback(self) -> list[str]:
         return [r["run"] for r in self.rows.values() if int(r.get("fallback_calls") or 0) > 0]
 
@@ -38,7 +44,9 @@ def value(row: Mapping[str, str], metric: str) -> float:
     if row.get("error"):
         return WORST.get(metric, 0.0)
     text = row.get(metric) or ""
-    return float(text) if text else WORST.get(metric, 0.0)
+    if not text:  # a finished run without the metric is broken data, not a result
+        raise ValueError(f"{row.get('run')}: нет значения {metric}")
+    return float(text)
 
 
 def case_of(row: Mapping[str, str]) -> tuple[str, str, str, str]:
@@ -48,6 +56,8 @@ def case_of(row: Mapping[str, str]) -> tuple[str, str, str, str]:
 def arms(rows: Sequence[Mapping[str, str]], a: str = "HY", b: str = "M2") -> tuple[Arm, Arm]:
     found = {a: Arm(), b: Arm()}
     for row in rows:
+        if str(row.get("error") or "").startswith(LIMIT_SPENT):
+            continue  # not started for the run's $ limit: not a pair (protocol, section 4)
         if row.get("method") in found:
             found[row["method"]].rows[case_of(row)] = row  # a re-run replaces the first attempt
     return found[a], found[b]
@@ -128,6 +138,11 @@ def cost(arm: Arm) -> float:
     return statistics.fmean(costs) if costs else 0.0
 
 
+def mean_turns(arm: Arm) -> float:
+    turns = [float(r.get("turns") or 0) for r in arm.rows.values()]
+    return statistics.fmean(turns) if turns else 0.0
+
+
 def summary_markdown(name: str, rows: Sequence[Mapping[str, str]]) -> str:
     a, b = arms(rows)
     outcome, why = decide(a, b)
@@ -141,7 +156,8 @@ def summary_markdown(name: str, rows: Sequence[Mapping[str, str]]) -> str:
         f"**Итог: {outcome}** — {why}. Что это значит: {MEANING[outcome]}.",
         "",
         f"Пар: {d.n}. Упали: HY {len(a.failed())}, M2 {len(b.failed())}. "
-        f"Запасная модель: HY {len(a.fallback())}, M2 {len(b.fallback())}.",
+        f"Запасная модель: HY {len(a.fallback())}, M2 {len(b.fallback())}. "
+        f"Остановлены бюджетом прогона: HY {len(a.budget_stops())}, M2 {len(b.budget_stops())}.",
         "",
         "| Метрика | HY | M2 | HY − M2, п. п. | шум (2 SE), п. п. | по сценариям | по характерам |",
         "|---|---|---|---|---|---|---|",
@@ -157,7 +173,8 @@ def summary_markdown(name: str, rows: Sequence[Mapping[str, str]]) -> str:
         )
     lines += [
         "",
-        f"Цена за прогон по results.csv: HY ${cost(a):.4f}, M2 ${cost(b):.4f}.",
+        f"Цена за прогон по results.csv: HY ${cost(a):.4f}, M2 ${cost(b):.4f}. "
+        f"Вопросов в среднем: HY {mean_turns(a):.1f}, M2 {mean_turns(b):.1f}.",
         "",
     ]
     return "\n".join(lines)
