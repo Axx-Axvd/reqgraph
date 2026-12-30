@@ -326,7 +326,7 @@ async def one_shot(
     row.turns = sum(t.role == "agent" for t in turns)
     if draft is None:
         row.error = error
-        _write_parse(target, calls, row.error, mkdir=True)
+        _failed(source, target, calls, error)
         return row
     built = build(draft, source, target)
     row.error = built.error
@@ -348,12 +348,23 @@ async def repaired(
     first = out / method_name("A0", source) / source.key
     record = _read_parse(first)
     if record is None or "raw" not in record:
-        row.error = f"A1 нужен ответ A0 того же случая: нет {first / 'reports' / PARSE_FILE}"
-        _write_parse(target, [], row.error, mkdir=True)
+        # A0's own error, so a provider failure of A0 runs A1 again too (harness._runs_again)
+        before = (record or {}).get("error") or ""
+        row.error = (
+            before or f"A1 нужен ответ A0 того же случая: нет {first / 'reports' / PARSE_FILE}"
+        )
+        _failed(
+            source,
+            target,
+            [],
+            row.error,
+            before_usd=float((record or {}).get("parse_usd", 0.0)),
+        )
         return row
     scenario = load_scenario(source.scenario)
     turns = transcript(source.folder)
     found = await problems(first)
+    found += [f"сборка отбросила из прошлого ответа: {d}" for d in record.get("dropped", [])]
     answer = json.dumps(with_issued_ids(record["raw"], record["ids"]), ensure_ascii=False)
     strong, repair = strong_prompt(), repair_prompt()
     text = (
@@ -366,12 +377,29 @@ async def repaired(
     row.turns = sum(t.role == "agent" for t in turns)
     if draft is None:
         row.error = error
-        _write_parse(target, calls, row.error, mkdir=True, before_usd=first_usd, problems=found)
+        _failed(source, target, calls, error, before_usd=first_usd, problems=found)
         return row
     built = build(draft, source, target)
     row.error = built.error
     _finish(row, built, draft, calls, before_usd=first_usd, problems=found)
     return row
+
+
+def _failed(
+    source: Source,
+    target: Path,
+    calls: Sequence[CallStats],
+    error: str,
+    *,
+    before_usd: float = 0.0,
+    problems: Sequence[str] | None = None,
+) -> None:
+    """A request that failed: a project with the transcript and no answer, so the scoring runs
+    (recall 0) and the row keeps the provider's error for the one restart (harness)."""
+    build(OneShotDraft(), source, target)
+    _write_parse(
+        target, [asdict(c) for c in calls], error, before_usd=before_usd, problems=problems
+    )
 
 
 def _row(source: Source, arm: str) -> Row:
@@ -385,6 +413,7 @@ def _row(source: Source, arm: str) -> Row:
         package_version=version("reqgraph"),
     )
     row.temperature = cfg.temperature(ROLE)
+    row.seed = (cfg.defaults.seed or 0) + source.repeat  # as B1: the seed of the kept interview
     row.llm_seed = cfg.defaults.seed
     return row
 
@@ -536,6 +565,28 @@ async def run(
 
 
 SHARE_FLOOR = 0.02  # 2 p. p.: the smallest margin of «not worse» for shares (protocol 4.2)
+LOWER_BETTER = ("ambiguity", "orphan_rate")
+MAX_FAILED = 2  # more failed or reserve-answered cases of an arm than this: no verdict (4.4)
+
+
+def failed(r: Mapping[str, Any]) -> bool:
+    """A case that counts with the worst value (protocol 4.4): the request failed, or a reserve
+    model of the ladder answered instead of the arm's model. «модели: …» is not a failure: the
+    requirements were built, the models did not fit, the checks score what is there."""
+    arm = str(r["method"]).split("-", 1)[0]
+    error = str(r.get("error") or "")
+    if error.startswith(harness.LIMIT_SPENT):
+        return False
+    if error and not error.startswith("модели:"):
+        return True
+    return arm != "P" and float(r.get("fallback_calls") or 0) > 0
+
+
+def value(r: Mapping[str, Any], metric: str) -> float:
+    if failed(r):
+        return 1.0 if metric in LOWER_BETTER else 0.0
+    v = r.get(metric)
+    return float(v) if v not in (None, "") else 0.0
 
 
 @dataclass(frozen=True)
@@ -546,18 +597,20 @@ class Diff:
     mean: float  # arm − P, mean over the paired cases
     se: float
     halves: dict[str, float]  # the mean difference on the M1 and on the M2 transcripts
+    scenarios: dict[str, float]  # the mean difference on each scenario (its 6 cases)
 
     @property
     def noise(self) -> float:
         return 2 * self.se
 
     def verdict(self) -> str:
-        """R1/R2: worse, better or indistinguishable — beyond 2 SE and the same sign on both
-        halves of the cases."""
-        same = {math.copysign(1, h) for h in self.halves.values() if h != 0}
-        if self.mean < -self.noise and same == {-1.0} and len(self.halves) == len(SOURCES):
+        """R1/R2: worse, better or indistinguishable — beyond 2 SE, and strictly the same sign on
+        both halves (M1, M2) and on every scenario: 18 cases are 3 scenarios, not 18 draws."""
+        groups = [*self.halves.values(), *self.scenarios.values()]
+        whole = len(self.halves) == len(SOURCES)
+        if self.mean < -self.noise and whole and all(g < 0 for g in groups):
             return "хуже"
-        if self.mean > self.noise and same == {1.0} and len(self.halves) == len(SOURCES):
+        if self.mean > self.noise and whole and all(g > 0 for g in groups):
             return "лучше"
         return "неразличимы"
 
@@ -590,26 +643,50 @@ def read_results(path: Path) -> list[dict[str, str]]:
 
 
 def paired(rows: Sequence[Mapping[str, Any]], metric: str, arm: str) -> Diff | None:
-    """arm − P on the cases both have; a failed case counts as 0, as in the S6 plan."""
+    """arm − P on the cases both have; a failed case counts with the worst value (`value`)."""
     by: dict[tuple[str, str], dict[str, float]] = {}
     for r in rows:
         if str(r.get("error") or "").startswith(harness.LIMIT_SPENT):
             continue  # not run for the $ limit: no pair, not a zero (protocol, section 5)
         a, source = str(r["method"]).split("-", 1)
         key = (source, f"{r['scenario']}-{r['character']}-r{r['repeat']}")
-        value = r.get(metric)
-        by.setdefault(key, {})[a] = float(value) if value not in (None, "") else 0.0
-    pairs = [(k[0], v[arm] - v["P"]) for k, v in sorted(by.items()) if arm in v and "P" in v]
+        by.setdefault(key, {})[a] = value(r, metric)
+    keyed = [(k, v[arm] - v["P"]) for k, v in sorted(by.items()) if arm in v and "P" in v]
+    pairs = [(k[0], d) for k, d in keyed]
     if len(pairs) < 2:
         return None
     diffs = [d for _, d in pairs]
+    by_scenario: dict[str, list[float]] = {}
+    for (_, case), d in keyed:
+        by_scenario.setdefault(case.split("-")[0] + "-" + case.split("-")[1], []).append(d)
     halves = {
         s: statistics.fmean([d for src, d in pairs if src == s])
         for s in SOURCES
         if any(src == s for src, _ in pairs)
     }
     se = statistics.stdev(diffs) / math.sqrt(len(diffs))
-    return Diff(metric, arm, len(diffs), statistics.fmean(diffs), se, halves)
+    scenarios = {k: statistics.fmean(v) for k, v in sorted(by_scenario.items())}
+    return Diff(metric, arm, len(diffs), statistics.fmean(diffs), se, halves, scenarios)
+
+
+COST_FIELDS = ["run", "parse_usd"]
+
+
+def write_costs(costs: Mapping[str, float], path: Path) -> None:
+    """The parse's own cost per case next to results.csv (CLAUDE.md: numbers only from reports)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(COST_FIELDS)
+        writer.writerows([k, f"{v:.6f}"] for k, v in sorted(costs.items()))
+
+
+def read_costs(path: Path) -> dict[str, float]:
+    return {r["run"]: float(r["parse_usd"]) for r in read_results(path)}
+
+
+def failures(rows: Sequence[Mapping[str, Any]], arm: str) -> int:
+    return sum(failed(r) for r in rows if str(r["method"]).startswith(f"{arm}-"))
 
 
 def parse_costs(out: Path) -> dict[str, float]:
@@ -727,15 +804,28 @@ def summary_markdown(
             lines.append(f"- **{label}** ({arm} − P, recall): нет пар")
             continue
         cases = sum(str(r["method"]).startswith("P-") for r in rows)
-        halves = ", ".join(f"{s} {v:+.3f}" for s, v in d.halves.items())
+        halves = ", ".join(f"{s} {v:+.3f}" for s, v in {**d.halves, **d.scenarios}.items())
+        bad = failures(rows, arm)
         if d.n < cases:
             lines.append(f"- **{label}** ({arm} − P, recall): без вывода — пар {d.n} из {cases}")
             continue
+        if bad > MAX_FAILED:
+            lines.append(
+                f"- **{label}** ({arm} − P, recall): без вывода — упавших {bad} > {MAX_FAILED}"
+            )
+            continue
+        verdict = d.verdict()
+        one = paired(rows, "recall_one", arm)
+        note = ""
+        if verdict == "лучше" and (one is None or one.mean <= 0):
+            verdict, note = "неразличимы", " (recall_one не подтвердил)"
         lines.append(
             f"- **{label}** ({arm} − P, recall): {d.mean:+.3f} ± {d.noise:.3f} (2 SE, n = {d.n}; "
-            f"{halves}) — **{R1_TEXT[d.verdict()]}**"
+            f"{halves}; упавших {bad}) — направление: **{R1_TEXT[verdict]}**{note}"
         )
     ok, why = r3(rows, costs)
+    if (bad := max(failures(rows, "A0"), failures(rows, "A1"))) > MAX_FAILED:
+        ok, why = False, [f"без вывода — упавших {bad} > {MAX_FAILED}"]
     lines.append(f"- **R3** (A1 против P): **{'да' if ok else 'нет'}** — " + "; ".join(why))
     lines += ["", "## Методы рядом (описательно)", ""]
     arms = [a for a in ARMS if any(str(r["method"]).startswith(f"{a}-") for r in rows)]
@@ -796,7 +886,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     report = sub.add_parser("report", help="решение по правилу из сохранённых результатов")
     report.add_argument("--results", type=Path, required=True)
     report.add_argument("--pairs", type=Path, required=True)
-    report.add_argument("--out", type=Path, required=True)
+    report.add_argument("--costs", type=Path, required=True)
+    report.add_argument("--out", type=Path, required=True, help="проекты плеч, для recall_one")
     report.add_argument("--name", required=True)
     args = parser.parse_args(argv)
     if args.command == "run":
@@ -820,13 +911,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         harness.write_pairs(pairs, args.reports / f"parse-{args.name}-pairs.csv")
         rows = with_recall_one([asdict(r) for r in results], pairs, args.out)
         costs = parse_costs(args.out)
+        write_costs(costs, args.reports / f"parse-{args.name}-costs.csv")
         text = summary_markdown(rows, costs, args.name)
         (args.reports / f"parse-{args.name}.md").write_text(text, encoding="utf-8")
         spent = sum(r.cost_usd for r in results)
         print(f"плеч × случаев: {len(results)}, потрачено ${spent:.4f}")
         return 0
     rows = with_recall_one(read_results(args.results), read_results(args.pairs), args.out)
-    text = summary_markdown(rows, parse_costs(args.out), args.name)
+    text = summary_markdown(rows, read_costs(args.costs), args.name)
     print(text)
     return 0
 

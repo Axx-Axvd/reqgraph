@@ -215,3 +215,51 @@ def test_a_case_not_run_for_the_limit_leaves_r2_without_a_verdict() -> None:
     text = parse.summary_markdown(data, {}, "t")
     assert "**R2** (S0 − P, recall): без вывода — пар 5 из 6" in text
     assert "**R1** (A0 − P, recall): +0.000" in text
+
+
+def test_a_failed_case_counts_with_the_worst_value_and_a_reserve_as_failed() -> None:
+    p = [0.04] * 6
+    data = rows({"P": p, "A1": [0.04] * 6}, "ambiguity")
+    data[-1]["error"] = "ModelHTTPError: 500"
+    d = parse.paired(data, "ambiguity", "A1")
+    assert d is not None and d.mean > 0  # a failed A1 is not «less ambiguous»
+    reserve = {"method": "A0-M1", "error": "", "fallback_calls": 1}
+    assert parse.failed(reserve) and not parse.failed({**reserve, "method": "P-M1"})
+    assert not parse.failed({"method": "A0-M1", "error": "модели: цикл"})
+
+
+def test_a_zero_half_or_scenario_is_not_a_direction() -> None:
+    p = [0.5, 0.6, 0.4, 0.5, 0.6, 0.4]
+    a0 = [0.5, 0.6, 0.4, 0.0, 0.1, -0.1]  # M1 equal, M2 worse
+    d = parse.paired(rows({"P": p, "A0": a0}), "recall", "A0")
+    assert d is not None and d.halves["M1"] == 0 and d.verdict() == "неразличимы"
+
+
+async def test_a_failed_request_keeps_the_provider_error_for_the_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake(*args: Any, **kwargs: Any) -> Any:
+        raise TimeoutError("нет ответа")
+
+    monkeypatch.setattr(parse, "structured", fake)
+    found = parse.sources(await kept(tmp_path))
+    out = tmp_path / "out"
+    results, _ = await parse.run(
+        found[:1],
+        out,
+        profile="free",
+        arms=("A0", "A1"),
+        max_usd=1.0,
+        progress=tmp_path / "p.jsonl",
+        judge_model=judge_first(),
+        embedder=TestEmbeddingModel(),
+    )
+    assert [r.error.split(":")[0] for r in results] == ["TimeoutError", "TimeoutError"]
+    assert all(parse.harness.provider_failure(r.error) for r in results)  # one restart each
+    assert (out / "A0-M1" / "dev-01-cooperative-r1" / "reqgraph.yaml").is_file()
+
+
+def test_the_parse_costs_go_to_reports(tmp_path: Path) -> None:
+    path = tmp_path / "costs.csv"
+    parse.write_costs({"a-P-M1-r1": 0.05, "a-A1-M1-r1": 0.01}, path)
+    assert parse.read_costs(path) == {"a-P-M1-r1": 0.05, "a-A1-M1-r1": 0.01}
