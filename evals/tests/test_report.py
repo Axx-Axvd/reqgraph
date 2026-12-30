@@ -235,3 +235,10 @@ def test_grounded_and_its_ratios_join_old_runs_and_pool_over_a_method() -> None:
     assert m2["grounded"] == 1.0  # a failed run has no graph: left out, not 0
     kept = report.with_grounded([{"run": "a", "grounded": "0.5"}], grounded)
     assert kept[0]["grounded"] == "0.5"  # results.csv wins over the side file
+
+
+def test_a_report_without_ablations_says_they_were_not_run(tmp_path: Path) -> None:
+    out = report.build([_write(tmp_path, "test", scenarios=3)])
+    assert out["ablations"] == []
+    text = report.markdown(out, name="x")
+    assert "## Абляции\n\n" + report.NO_ABLATIONS in text

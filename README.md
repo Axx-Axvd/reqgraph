@@ -123,7 +123,7 @@ The full method is described in [docs/tech-design/09_eval.md](docs/tech-design/0
 | S3 | 30.11–13.12 | interviewer with coverage, simulator, 15 scenarios, metrics | complete |
 | S4 | 14.12–27.12 | SRS, GOST specifications, ReqIF, baseline methods, first run, version 0.5 | complete |
 | S5 | 11.01–24.01.2027 | web interface: sign-in, interview in the browser, graph, BPMN, report, download, deployment | complete (the offline defence stand moved to S7) |
-| S6 | 25.01–07.02 | checking the evaluation (judge, simulator, groundedness, equal question budget, analysis plan), then the full comparison, ablations, expert verification on one example, statistics | planned |
+| S6 | 25.01–07.02 | checking the evaluation (judge, simulator, groundedness, equal question budget, analysis plan), then the full comparison (ablations cancelled 30.12), expert verification on one example, statistics | planned |
 | S7 | 08.02–21.02 | version 1.0, technical report, video, thesis chapters | planned |
 
 The project is ahead of schedule: by the plan, S5 starts on 11 January and S6 on 25 January. Implemented so far:
