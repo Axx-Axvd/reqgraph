@@ -345,9 +345,7 @@ async def structured[T](
         with capture_run_messages() as messages:
             try:
                 # a hard cap over the whole ladder: a hung connection must not stop a run for good
-                async with asyncio.timeout(
-                    timeout * (cfg.defaults.retries + 2) * len(steps)
-                ):
+                async with asyncio.timeout(timeout * (cfg.defaults.retries + 2) * len(steps)):
                     result = await agent.run(
                         prompt,
                         model_settings=settings,
