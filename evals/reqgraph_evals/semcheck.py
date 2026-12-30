@@ -51,6 +51,9 @@ FILTERED = {"A0": False, "A4": True}  # the decision compares A4 + filter with r
 REPEATS = 3
 MAX_REMARKS = 25  # the prompt asks for at most this many; code keeps the first ones
 MAX_USD = 2.0  # a run over this needs a new protocol, not a flag
+# 60 s of roles.yaml is short for a 20-remark answer on a 60k-character package (Qwen may reason
+# on some Polza upstreams); a cut-off call is billed by the key but not logged (R2, 30.12)
+TIMEOUT_S = 300.0
 KINDS = ("original", "variant")
 DefectType = Literal["contradiction", "omission", "vague", "unsupported"]
 RemarkType = Literal["contradiction", "omission", "vague", "unsupported", "other"]
@@ -827,6 +830,7 @@ async def ask(
             Review,
             model=model,
             model_id=None if model is not None else ARMS[arm],
+            timeout_s=TIMEOUT_S,
             on_call=lambda s: calls.append(s) if s.outcome == "failed" else None,
         )
     except Exception as exc:  # a failed call is a result too (CLAUDE.md, honesty)
