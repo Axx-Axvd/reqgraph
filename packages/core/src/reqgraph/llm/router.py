@@ -308,6 +308,7 @@ async def structured[T](
     on_call: Callable[[CallStats], None] | None = None,
     model_id: str | None = None,
     model: Model | None = None,
+    timeout_s: float | None = None,
 ) -> tuple[T, CallStats]:
     """Ask the role's models for an ``output_type`` object; return it with call statistics.
 
@@ -331,7 +332,9 @@ async def structured[T](
     if model is None:
         model = _ladder([_build_model(s) for s in steps])
     # seed is set per model in _build_model: not every provider accepts it.
-    settings = ModelSettings(temperature=cfg.temperature(role), timeout=cfg.defaults.timeout_s)
+    # timeout_s: a longer wait for one request than roles.yaml gives (a reasoning model, R2)
+    timeout = timeout_s or cfg.defaults.timeout_s
+    settings = ModelSettings(temperature=cfg.temperature(role), timeout=timeout)
     token_cap = cfg.budget.run_tokens if budget is None else budget.tokens - budget.spent_tokens
     agent = Agent(
         model, output_type=output_type, instructions=instructions, retries=cfg.defaults.retries
@@ -343,7 +346,7 @@ async def structured[T](
             try:
                 # a hard cap over the whole ladder: a hung connection must not stop a run for good
                 async with asyncio.timeout(
-                    cfg.defaults.timeout_s * (cfg.defaults.retries + 2) * len(steps)
+                    timeout * (cfg.defaults.retries + 2) * len(steps)
                 ):
                     result = await agent.run(
                         prompt,

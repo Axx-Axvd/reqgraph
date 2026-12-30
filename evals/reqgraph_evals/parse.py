@@ -62,6 +62,8 @@ ROLE = "analyst"
 ARMS = ("P", "A0", "A1", "S0")
 SOURCES = ("M1", "M2")
 STRONG = "polza/deepseek/deepseek-v4-pro"  # R2: the stronger model of the agents' family
+# it reasons before answering: 60 s of roles.yaml cut it off (30.12), the key billed it anyway
+STRONG_TIMEOUT_S = 900.0
 # the conveyor's parse: every agent after the interview question; the interviewer and the
 # simulator gather the transcript, which all arms share
 CONVEYOR_ROLES = ("analyst", "modeler", "modeler_views", "standards", "reviewer")
@@ -244,6 +246,7 @@ async def ask(
             profile=profile,
             model=model,
             model_id=None if model is not None else model_id,
+            timeout_s=STRONG_TIMEOUT_S if model_id == STRONG else None,
             on_call=lambda s: calls.append(s) if s.outcome == "failed" else None,
         )
     except Exception as exc:  # a failed run is a result too (CLAUDE.md, honesty)

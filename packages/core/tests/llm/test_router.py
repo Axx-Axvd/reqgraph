@@ -466,3 +466,15 @@ def test_the_billed_sum_and_upstream_are_read_from_the_response() -> None:
     details = model._process_provider_details(response) or {}
     assert details["billed_cost"] == pytest.approx(0.00163649)
     assert details["upstream"] == "novita"
+
+
+async def test_a_longer_timeout_for_one_request_goes_to_the_model() -> None:
+    seen: list[float | None] = []
+
+    def fn(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen.append((info.model_settings or {}).get("timeout"))  # type: ignore[arg-type]
+        return answer('{"statement": "s", "priority": 1}')(messages, info)
+
+    await structured("analyst", "x", Requirement, model=FunctionModel(fn), timeout_s=900)
+    await structured("analyst", "x", Requirement, model=FunctionModel(fn))
+    assert seen == [900, 60]

@@ -123,6 +123,7 @@ async def test_s0_pins_the_strong_model_and_a0_keeps_the_ladder(
     s0 = await parse.one_shot("S0", found[0], tmp_path / "out", profile="polza")
     a0 = await parse.one_shot("A0", found[0], tmp_path / "out", profile="polza")
     assert [a["model_id"] for a in asked] == [parse.STRONG, None]
+    assert [a["timeout_s"] for a in asked] == [parse.STRONG_TIMEOUT_S, None]
     assert s0.error.startswith("RuntimeError") and a0.error.startswith("RuntimeError")
 
 
