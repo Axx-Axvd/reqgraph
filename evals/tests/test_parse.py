@@ -266,14 +266,24 @@ def test_the_parse_costs_go_to_reports(tmp_path: Path) -> None:
     assert parse.read_costs(path) == {"a-P-M1-r1": 0.05, "a-A1-M1-r1": 0.01}
 
 
-async def test_an_answer_that_does_not_build_is_a_failed_row_with_its_cost(tmp_path: Path) -> None:
+async def test_an_answer_that_does_not_build_is_a_failed_row_with_its_cost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     found = parse.sources(await kept(tmp_path))
-    twice = {
-        "requirements": [ONE_SHOT["requirements"][0]] * 2
-        + [{**ONE_SHOT["requirements"][0], "ref": "fr_other"}]
-    }
+    convert = parse.to_patch
+
+    def broken(*args: Any, **kwargs: Any) -> Any:  # a patch apply() refuses: one tmp_id twice
+        conversion = convert(*args, **kwargs)
+        conversion.patch.ops.append(conversion.patch.ops[0])
+        return conversion
+
+    monkeypatch.setattr(parse, "to_patch", broken)
     row = await parse.one_shot(
-        "A0", found[0], tmp_path / "out", profile="free", model=TestModel(custom_output_args=twice)
+        "A0",
+        found[0],
+        tmp_path / "out",
+        profile="free",
+        model=TestModel(custom_output_args=ONE_SHOT),
     )
     assert row.error.startswith("сборка: BadPatch") and row.llm_calls == 1
     assert parse.failed({"method": "A0-M1", "error": row.error})
