@@ -52,6 +52,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- core: the Analyst's answer no longer fails to build when the model gives one ref twice — tmp_ids are counted apart from refs, a repeated requirement is kept, a repeated actor is skipped, and the model is asked to rename it (T-803)
 - Table rights of the API roles are granted explicitly (`20261122000002_api_grants.sql`): new Supabase projects
   no longer give `authenticated` and `service_role` SELECT/INSERT/UPDATE/DELETE on tables created by migrations
   (T-506, found on prod).
