@@ -122,18 +122,33 @@ def _requirement_fields(item: DraftRequirement, *, edit: bool = False) -> dict[s
 
 
 def to_patch(draft: AnalystDraft, graph: ArtifactGraph) -> Conversion:
-    """Draft -> GraphPatch. New items get tmp_ids; existing ids are updated where they differ."""
+    """Draft -> GraphPatch. New items get tmp_ids; existing ids are updated where they differ.
+
+    A ref the draft repeats keeps pointing at its first item: a second actor is skipped, a second
+    requirement is still added under its own tmp_id. Either way the model is told to rename it.
+    """
     conversion = Conversion(GraphPatch(ops=[]))
     ops: list[Op] = []
     refs = conversion.refs
+    issued = 0
 
     def new_tmp() -> str:
-        return f"n{len(refs) + 1}"
+        nonlocal issued
+        issued += 1
+        return f"n{issued}"
+
+    def repeated(ref: str, what: str) -> None:
+        conversion.dropped.append(
+            f"{ref}: ref «{ref}» повторяется в ответе, {what}; дайте каждому элементу свой ref"
+        )
 
     actors: list[tuple[DraftActor, str]] = []  # new actors and their tmp_ids
     for actor in draft.actors:
         if graph.get(actor.ref) is not None:
             refs[actor.ref] = actor.ref
+            continue
+        if actor.ref in refs:
+            repeated(actor.ref, "вторая роль с ним пропущена")
             continue
         fields = actor.model_dump(exclude_none=True, include={"name", "description"})
         try:
@@ -179,7 +194,11 @@ def to_patch(draft: AnalystDraft, graph: ArtifactGraph) -> Conversion:
         except GraphError as exc:
             conversion.dropped.append(str(exc))
             continue
-        refs[item.ref] = tmp = new_tmp()
+        tmp = new_tmp()
+        if item.ref in refs:
+            repeated(item.ref, "ссылки по нему ведут к первому элементу")
+        else:
+            refs[item.ref] = tmp
         ops.append(AddOp(op="add", kind=NodeKind(item.kind), tmp_id=tmp, fields=fields))
         kept.append((item, tmp))
 
