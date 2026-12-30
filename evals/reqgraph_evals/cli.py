@@ -364,7 +364,7 @@ def matrix_cmd(
         str,
         typer.Option(
             help="M2 (с покрытием), M1 (без), B1 one-shot, B2 без проверок, B3 анкета, "
-            "A1-A3 абляции M2 (T-405)"
+            "A1-A3 абляции M2 (T-405), HY гибрид: анкета, потом трекер (T-802)"
         ),
     ] = "M2",
     repeat: Annotated[int, typer.Option(min=1, help="повторов")] = 1,

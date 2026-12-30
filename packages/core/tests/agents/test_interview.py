@@ -333,3 +333,48 @@ async def test_a_budget_stop_on_the_second_question_stops_the_run(
     out = await interview(ctx).start()
     assert "__interrupt__" not in out and out["stop"] == "budget"
     assert {"type": "stop", "reason": "budget", "node": "interviewer"} in events_of(ctx, "stop")
+
+
+async def test_the_hybrid_asks_the_questionnaire_first_then_the_tracker_goes_on(
+    brief_context: Callable[..., RunContext],
+) -> None:
+    """T-802: the fixed questions of B3 with their areas, no model asks and coverage does not end
+    the interview while they last; then the tracker of M2 asks about what is still missing."""
+    from reqgraph.agents.nodes import QUESTIONNAIRE_AREAS, questionnaire
+
+    questions = questionnaire()
+    assert len(questions) == len(QUESTIONNAIRE_AREAS)
+    prompts: list[str] = []
+    ask = {"text": "Чего вы хотите добиться за первый год?", "area": "goals"}
+    models = stub_models() | {"interviewer": recording([ask], prompts)}
+    ctx = brief_context(models=models, interviewer="hybrid", max_turns=len(questions) + 1)
+    run = interview(ctx, need=NO_NEED | {"goals": 1})  # complete only after a told goal
+    out = await run.start()
+    asked = [out["__interrupt__"][0].value["question"]]
+    for _ in range(len(questions)):
+        out = await run.answer("Не знаю.")
+        if "__interrupt__" in out:
+            asked.append(out["__interrupt__"][0].value["question"])
+    assert asked == [*questions, ask["text"]]
+    assert len(prompts) == 1 and "goals уже спрашивали" in prompts[0]  # the tracker saw them
+    areas = [e["area"] for e in events_of(ctx, "question")]
+    assert areas == [*QUESTIONNAIRE_AREAS, "goals"]
+    assert [e["role"] for e in events_of(ctx, "llm_call")].count("interviewer") == 1
+
+
+async def test_the_hybrid_is_not_ended_by_coverage_during_its_questionnaire(
+    brief_context: Callable[..., RunContext],
+) -> None:
+    """With no need every area is covered at once: M2 would stop after each area is asked and
+    closed; the hybrid still asks every fixed question, then the tracker ends it."""
+    from reqgraph.agents.nodes import questionnaire
+
+    ctx = brief_context(interviewer="hybrid", max_turns=40, max_iter=0)
+    run = interview(ctx, need=NO_NEED)
+    out = await run.start()
+    for _ in range(len(questionnaire())):
+        assert "__interrupt__" in out
+        out = await run.answer("Не знаю.")
+    assert "__interrupt__" not in out and out["turns"] == len(questionnaire())
+    assert [e["reason"] for e in events_of(ctx, "interview_end")] == ["coverage"]
+    assert "interviewer" not in [e["role"] for e in events_of(ctx, "llm_call")]

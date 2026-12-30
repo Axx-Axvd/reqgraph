@@ -22,6 +22,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from reqgraph.agents.nodes import QUESTIONNAIRE_AREAS
 from reqgraph.agents.question_check import flaws
 
 from reqgraph_evals.metrics.budget import REPORTS, told_at
@@ -30,21 +31,7 @@ from reqgraph_evals.scenario import load_scenario
 QUESTION = re.compile(r"^## Вопрос (\d+)(?: \((\w+)\))?", re.M)
 ASKED = re.compile(r"^\*\*Интервьюер:\*\* (.*)$", re.M)
 TOLD_FULL = re.compile(r"^- H-\d+ \([^)]*\)(?: ⚠)? — (?:рассказал|уточнил|поправил число):", re.M)
-# B3 asks its questionnaire in this order (agents/prompts/interviewer/questionnaire.md)
-B3_AREAS = (
-    "goals",
-    "stakeholders",
-    "scenarios",
-    "scenarios",
-    "exceptions",
-    "data",
-    "rules",
-    "integrations",
-    "nfr",
-    "nfr",
-    "constraints",
-    None,
-)
+B3_AREAS = QUESTIONNAIRE_AREAS  # B3 asks its questionnaire in this order (T-405)
 
 
 @dataclass
