@@ -252,6 +252,13 @@ def by_it_level(rows: Sequence[Mapping[str, str]]) -> dict[str, dict[str, float 
     return dict(out)
 
 
+NO_ABLATIONS = (
+    "Не запускались (решение автора 30.12, план анализа, раздел 0): вклад отдельных частей системы "
+    "(ремонт, TRC-*, Reviewer) внутри M2 не измерен; "
+    "вклад ремонта на уровне конвейера — только через H2 (M1 − B2)."
+)
+
+
 def ablations(rows: Sequence[Mapping[str, str]]) -> list[dict[str, Any]]:
     """A1–A3 minus M2 by scenario, with a bootstrap interval and no p (plan, section 3)."""
     out = []
@@ -523,6 +530,8 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
                 f"[{_pp(a['ci_low'])}; {_pp(a['ci_high'])}] |"
             )
         lines.append("")
+    else:
+        lines += ["## Абляции", "", NO_ABLATIONS, ""]
     return "\n".join(lines).rstrip() + "\n"
 
 

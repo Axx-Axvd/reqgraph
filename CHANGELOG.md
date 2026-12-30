@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: the S6 matrix is M2, M1, B1, B2, B3 only — the ablations A1–A3 are cancelled before the first run; `stats report` says so in its «Абляции» section with the limitation (T-602)
 - evals: the 12 test references carry 5 paraphrased PURE requirements each, in_brief references are cut to the brief's words and the test scenarios are sealed again (T-602)
 - evals: the S6 models are frozen — the polza profile of roles.yaml is hashed, a test turns red on its change and `matrix --final` refuses another profile or hash and writes the hash into its stamp; `stats power` refuses a file without paired scenarios (T-601, T-614)
 - evals: the S6 report and /eval show next to the conclusions the matches counted for several references, the simulator taking back its words (`reqgraph-evals stats retracts`), the T-306 pilot gap and the T-607 verdict (T-605); results.csv records `matched_shared` — full matches that share a found node with another reference
