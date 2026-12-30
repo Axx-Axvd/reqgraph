@@ -928,7 +928,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     rows = with_recall_one(read_results(args.results), read_results(args.pairs), args.out)
     text = summary_markdown(rows, read_costs(args.costs), args.name)
-    print(text)
+    print(text, end="")
     return 0
 
 

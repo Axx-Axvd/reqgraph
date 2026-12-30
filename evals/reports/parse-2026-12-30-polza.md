@@ -43,4 +43,3 @@
 - dev-01-cooperative-S0-M1-r1: BadPatch: tmp_id «n7» повторяется: в одном патче он должен быть уникальным
 - dev-01-contradictory-S0-M2-r1: сборка: BadPatch: tmp_id «n7» повторяется: в одном патче он должен быть уникальным
 - dev-02-cooperative-S0-M2-r1: сборка: BadPatch: tmp_id «n11» повторяется: в одном патче он должен быть уникальным
-
