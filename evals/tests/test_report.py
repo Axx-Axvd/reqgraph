@@ -251,3 +251,25 @@ def test_a_report_without_ablations_says_they_were_not_run(tmp_path: Path) -> No
     assert out["ablations"] == []
     text = report.markdown(out, name="x")
     assert "## Абляции\n\n" + report.NO_ABLATIONS in text
+
+
+def test_runs_stopped_by_the_run_budget_are_counted_by_method_and_kept(tmp_path: Path) -> None:
+    """Edge case of 30.12 (author's decision): a run whose agents stopped on the run budget ends
+    with a report and enters the analysis as it is; the report names how many there are."""
+    path = _write(tmp_path, "test")
+    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    for row in rows:
+        row["stops"] = ""
+    rows[0]["stops"] = "budget@modeler"  # M2 of the first scenario
+    rows[1]["stops"] = "budget@analyst"  # M1 of the first scenario
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, [*FIELDS, "stops"])
+        w.writeheader()
+        w.writerows(rows)
+    out = report.build([path])
+    assert out["selection"]["budget_stopped"] == {"M2": 1, "M1": 1}
+    assert out["selection"]["failed_as_zero"] == 0  # not a failure: the run stays as it is
+    text = report.markdown(out, name="n")
+    assert "Остановлены бюджетом прогона (входят как есть): M2 1, M1 1." in text
+    plain = report.build([_write(tmp_path, "b")])
+    assert "Остановлены бюджетом" not in report.markdown(plain, name="b")
