@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: the S6 report names the runs stopped by the run budget, by method (T-605)
 - evals: the final S6 matrix (180 runs on the test scenarios) and its report; /eval shows the S6 results instead of the dev run, with the plan's limitations next to the conclusions (T-602, T-605)
 - evals: the S6 matrix is M2, M1, B1, B2, B3 only — the ablations A1–A3 are cancelled before the first run; `stats report` says so in its «Абляции» section with the limitation (T-602)
 - evals: the 12 test references carry 5 paraphrased PURE requirements each, in_brief references are cut to the brief's words and the test scenarios are sealed again (T-602)

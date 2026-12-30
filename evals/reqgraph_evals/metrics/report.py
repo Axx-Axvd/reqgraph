@@ -347,6 +347,9 @@ def build(
             "restart": main.restart,
             "not_started": main.not_started,
             "fallback_runs": sum(int(r.get("fallback_calls") or 0) > 0 for r in rows),
+            # edge case of 30.12 (author's decision): the agents stopped on the run budget and
+            # ended with a report; such a run enters as it is, the report names how many
+            "budget_stopped": _budget_stopped(rows),
         },
         "confirmatory": _comparisons(rows, plan, dev=dev),
         "sensitivity": {
@@ -370,6 +373,17 @@ def build(
             else ("budget" if (context or {}).get("shared") else None),
         },
     }
+
+
+def _budget_stopped(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """Runs whose agents stopped on the run budget (`stops` budget@<node>), by method in the
+    order of the matrix; a method without such runs is left out."""
+    counts: dict[str, int] = {}
+    for r in rows:
+        if any(s.startswith("budget@") for s in str(r.get("stops") or "").split(";")):
+            counts[r["method"]] = counts.get(r["method"], 0) + 1
+    order = {m: i for i, m in enumerate(METHODS)}
+    return dict(sorted(counts.items(), key=lambda kv: order.get(kv[0], len(order))))
 
 
 def _source(path: Path) -> str:
@@ -456,6 +470,15 @@ def markdown(report: Mapping[str, Any], *, name: str) -> str:
         f"Упавшие прогоны с метрикой 0: {sel['failed_as_zero']}; ждут перезапуска после первого "
         f"сбоя провайдера: {sel['restart']}; не начаты из-за лимита $: {sel['not_started']}; "
         f"с запасной моделью: {sel['fallback_runs']}.",
+        *(
+            [
+                "Остановлены бюджетом прогона (входят как есть): "
+                + ", ".join(f"{m} {n}" for m, n in stopped.items())
+                + "."
+            ]
+            if (stopped := sel.get("budget_stopped"))
+            else []
+        ),
         "",
         "### Проверка устойчивости (раздел 4 плана)",
         "",

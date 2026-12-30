@@ -29,7 +29,11 @@
     "failed_as_zero": 0,
     "restart": 0,
     "not_started": 0,
-    "fallback_runs": 0
+    "fallback_runs": 0,
+    "budget_stopped": {
+      "M2": 2,
+      "M1": 1
+    }
   },
   "confirmatory": [
     {
