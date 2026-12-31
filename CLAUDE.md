@@ -24,7 +24,7 @@
 - uv run reqgraph bpmn <процесс.json> -o <файл.bpmn>   # DSL процесса -> BPMN 2.0 (Camunda Modeler, bpmn-js)
 - REQGRAPH_UPDATE_GOLDEN=1 uv run pytest packages/core/tests/dsl packages/core/tests/exporters   # пересоздать golden BPMN и SRS после намеренной правки компилятора или шаблона
 - uv run reqgraph render <файл.dbml|.puml|.dsl|.bpmn> -o <схема.svg>   # SVG через Kroki (KROKI_URL), с кэшем
-- uv run reqgraph check <проект> [--no-write] [--offline] [--json]   # 23 проверки, отчёт в reports/; код 1 при ошибках
+- uv run reqgraph check <проект> [--no-write] [--offline] [--json]   # 24 проверки, отчёт в reports/; код 1 при ошибках
 - uv run reqgraph export <проект> [--doc srs,tz,tz19,reqif] [--format md,docx] [--out <папка>] [--offline]   # SRS, ТЗ по ГОСТ 34.602, ТЗ на программу по ГОСТ 19.201 и ReqIF: exports/srs.*, tz_gost34.*, tz_gost19.* (pandoc), req.reqif; схемы на отдельных листах
 - uvx --from strictdoc==0.30.4 strictdoc convert exports/req.reqif <папка> --reqif-profile sdoc   # проверить ReqIF в StrictDoc (не зависимость проекта)
 - uv run python scripts/make_reference_docx.py   # пересобрать стили Word (exporters/templates/reference.docx)

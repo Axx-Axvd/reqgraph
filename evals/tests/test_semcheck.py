@@ -291,3 +291,12 @@ def test_vague_edits_read_like_russian_and_skip_numbered_titles() -> None:
             assert not re.search(r"\d", node["title"])
         if d.type == "unsupported":
             assert "вручную" not in " ".join(node["acceptance"])
+
+
+def test_the_key_is_built_with_the_checks_of_the_protocol() -> None:
+    """ISO-006 (T-805) finds the twins of the contradiction template by design: the key of T-804
+    keeps the 23 checks its protocol names, so that it is built again with the same sha256."""
+    from reqgraph.checks.registry import all_checks
+
+    assert {"ISO-006"} == semcheck.AFTER_PROTOCOL
+    assert len([c for c in all_checks() if c.id not in semcheck.AFTER_PROTOCOL]) == 23
