@@ -1,9 +1,10 @@
-"""Details of ISO-* and TRC-*: forms of words, no false alarms, EARS, TRC-005 (T-107)."""
+"""Details of ISO-* and TRC-*: forms of words, no false alarms, EARS, TRC-005 (T-107),
+numbers of similar requirements (ISO-006, T-805)."""
 
 import pytest
 from reqgraph.checks.base import CheckContext, CheckSkipped
-from reqgraph.checks.iso import EarsForm, _joined_infinitives
-from reqgraph.checks.text import vague_terms
+from reqgraph.checks.iso import EarsForm, SameNumbers, _joined_infinitives
+from reqgraph.checks.text import quantities, vague_terms
 from reqgraph.checks.trace import EntitiesInErd
 from reqgraph.dsl.readers import model_readers
 from reqgraph.graph import GraphPatch
@@ -104,3 +105,66 @@ def test_trc005_with_russian_entity_names(entity: str, name: str, found: list[li
     graph = project.graph.apply(GraphPatch.model_validate({"ops": ops}), actor="user").graph
     result = EntitiesInErd().run(graph, CheckContext(project.with_graph(graph)))
     assert [f.node_ids for f in result] == found
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("не более чем за 3 минуты в 90% попыток", [(3, "минута"), (90, "%")]),
+        ("за 4 минут и 2 мин", [(4, "минута"), (2, "минута")]),
+        ("не более 2 с при 20 одновременных пользователях", [(2, "секунда"), (20, "пользователь")]),
+        ("за 15 рабочих дней", [(15, "день")]),
+        ("доступна 99,5% времени с 7:00 до 22:00", [(99.5, "%")]),
+        ("по 152-ФЗ с 2026 г. для FR-001", []),
+        ("в 2030 году; длительность 30, 60 или 90 минут", [(90, "минута")]),
+    ],
+)
+def test_quantities(text: str, found: list[tuple[float, str]]) -> None:
+    assert [(q.value, q.unit) for q in quantities(text)] == found
+
+
+_TWIN = "Новый клиент должен завершать онлайн-запись не более чем за {} минуты в 90% попыток."
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "found"),
+    [
+        (_TWIN.format(3), _TWIN.format(5), [["NFR-004", "NFR-005"]]),  # the twin of T-804
+        (  # the same rule said in other words, still with another number
+            _TWIN.format(3),
+            "Онлайн-запись новым клиентом должна завершаться не более чем за 2 минуты "
+            "в 90% попыток.",
+            [["NFR-004", "NFR-005"]],
+        ),
+        (_TWIN.format(3), _TWIN.format(3), []),  # a duplicate, not a contradiction
+        (  # one adds a number, none differs: «с 5–7 минут до 1 минуты» and «до 1 минуты»
+            "Время записи должно сократиться с 7 минут до 1 минуты.",
+            "Время записи должно сократиться до 1 минуты.",
+            [],
+        ),
+        (  # the same rule for two roles
+            "Частный клиент должен завершать онлайн-запись не более чем за 3 минуты.",
+            "Корпоративный клиент должен завершать онлайн-запись не более чем за 10 минут.",
+            [],
+        ),
+        (  # other words around the numbers: another requirement
+            _TWIN.format(3),
+            "Одноразовый код подтверждения телефона должен действовать не более 5 минут.",
+            [],
+        ),
+    ],
+)
+def test_iso006_similar_requirements_with_other_numbers(
+    first: str, second: str, found: list[list[str]]
+) -> None:
+    project = FileStore(GARAGE61).load()
+    ops = [
+        {"op": "update", "id": "NFR-004", "fields": {"statement": first}},
+        {"op": "update", "id": "NFR-005", "fields": {"statement": second}},
+    ]
+    graph = project.graph.apply(GraphPatch.model_validate({"ops": ops}), actor="user").graph
+    result = SameNumbers().run(graph, CheckContext(project.with_graph(graph)))
+    assert [f.node_ids for f in result] == found
+    if found:
+        assert "числа разные" in result[0].message
+        assert result[0].severity == "warning"

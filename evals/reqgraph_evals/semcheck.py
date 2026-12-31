@@ -35,6 +35,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai.models import Model
 from rapidfuzz import fuzz
+from reqgraph.checks.registry import all_checks
 from reqgraph.checks.runner import run_checks
 from reqgraph.checks.text import normalize
 from reqgraph.dsl.readers import model_readers
@@ -550,9 +551,15 @@ def write_doc(source: Path, doc: Doc, target: Path) -> None:
         edges.unlink()  # generated from the nodes' fields on load (FileStore)
 
 
+# checks that came after the protocol (31.12): ISO-006 (T-805) finds the twins of the contradiction
+# template by design; the key of T-804 is built with the 23 checks the protocol names
+AFTER_PROTOCOL = frozenset({"ISO-006"})
+
+
 async def findings(folder: Path) -> set[tuple[str, frozenset[str]]]:
     project = FileStore(folder, readers=model_readers()).load()
-    report = await run_checks(project, offline=True)
+    checks = [c for c in all_checks() if c.id not in AFTER_PROTOCOL]
+    report = await run_checks(project, checks, offline=True)
     return {(f.check_id, frozenset(f.node_ids)) for f in report.findings if f.severity != "info"}
 
 
