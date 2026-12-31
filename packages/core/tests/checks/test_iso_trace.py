@@ -117,12 +117,19 @@ def test_trc005_with_russian_entity_names(entity: str, name: str, found: list[li
         ("доступна 99,5% времени с 7:00 до 22:00", [(99.5, "%")]),
         ("по 152-ФЗ с 2026 г. для FR-001", []),
         ("в 2030 году; длительность 30, 60 или 90 минут", [(90, "минута")]),
+        ("по 152 ФЗ, отчёт за 99 г.", []),
+        ("10 000 рублей, а не 20 000 руб.", [(10000, "рубль"), (20000, "рубль")]),
+        ("за 3–5 минут или 3-5 минут", [(3, "минута"), (5, "минута")] * 2),
     ],
 )
 def test_quantities(text: str, found: list[tuple[float, str]]) -> None:
     assert [(q.value, q.unit) for q in quantities(text)] == found
 
 
+_ROLES = (
+    "{} клиент должен завершать онлайн-запись на сайте с телефона не более чем за {} минут "
+    "в 90% попыток."
+)
 _TWIN = "Новый клиент должен завершать онлайн-запись не более чем за {} минуты в 90% попыток."
 
 
@@ -142,9 +149,9 @@ _TWIN = "Новый клиент должен завершать онлайн-з
             "Время записи должно сократиться до 1 минуты.",
             [],
         ),
-        (  # the same rule for two roles
-            "Частный клиент должен завершать онлайн-запись не более чем за 3 минуты.",
-            "Корпоративный клиент должен завершать онлайн-запись не более чем за 10 минут.",
+        (  # the same rule for two roles: only the role filter tells them apart (similarity ≥ 85)
+            _ROLES.format("Частный", 3),
+            _ROLES.format("Корпоративный", 10),
             [],
         ),
         (  # other words around the numbers: another requirement
@@ -168,3 +175,15 @@ def test_iso006_similar_requirements_with_other_numbers(
     if found:
         assert "числа разные" in result[0].message
         assert result[0].severity == "warning"
+
+
+def test_iso006_role_pair_is_similar_enough_to_need_the_role_filter() -> None:
+    """Without the filter the pair above would be a finding: similarity alone does not stop it."""
+    from rapidfuzz import fuzz
+    from reqgraph.checks.iso import _without_numbers
+
+    a, b = _ROLES.format("Частный", 3), _ROLES.format("Корпоративный", 10)
+    ratio = fuzz.token_sort_ratio(
+        _without_numbers(a, quantities(a)), _without_numbers(b, quantities(b))
+    )
+    assert ratio >= 85
