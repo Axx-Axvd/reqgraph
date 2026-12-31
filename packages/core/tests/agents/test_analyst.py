@@ -9,6 +9,7 @@ import pytest
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from reqgraph.agents.analyst import AnalystDraft, to_patch
+from reqgraph.agents.common import guarded
 from reqgraph.agents.graph import build_graph
 from reqgraph.agents.runtime import RunContext
 from reqgraph.checks.runner import run_checks
@@ -270,3 +271,48 @@ async def test_an_fr_with_two_actions_is_asked_again(
     (retry,) = events_of(ctx, "patch_retry")
     (reason,) = retry["reasons"]
     assert reason.startswith("fr_remind «Напоминание»: в одном FR действия «отправить»")
+
+
+def test_a_repeated_requirement_ref_keeps_both_and_asks_for_a_unique_one() -> None:
+    draft = json.loads(json.dumps(DRAFT))
+    twin = {**draft["requirements"][2], "statement": "Система должна напоминать о приёме по SMS."}
+    draft["requirements"].append(twin)  # the same ref «fr_remind» twice
+    conversion = to_patch(AnalystDraft.model_validate(draft), turns_graph())
+    tmp_ids = [op.tmp_id for op in conversion.patch.ops if op.op == "add"]
+    assert len(tmp_ids) == len(set(tmp_ids))
+    assert any("fr_remind" in d and "повторяется" in d for d in conversion.dropped)
+    result = turns_graph().apply(conversion.patch, actor="agent")
+    frs = [n for n in result.graph.nodes.values() if n.kind == "FR"]
+    assert len(frs) == 2
+    first = result.id_map[conversion.refs["fr_remind"]]
+    assert result.graph.nodes[first].statement == DRAFT["requirements"][2]["statement"]  # type: ignore[union-attr]
+
+
+def test_a_repeated_actor_ref_is_added_once() -> None:
+    draft = json.loads(json.dumps(DRAFT))
+    draft["actors"].append({"ref": "patient", "name": "Пациент клиники", "sources": ["TURN-0001"]})
+    conversion = to_patch(AnalystDraft.model_validate(draft), turns_graph())
+    assert any("patient" in d and "повторяется" in d for d in conversion.dropped)
+    result = turns_graph().apply(conversion.patch, actor="agent")
+    assert len([n for n in result.graph.nodes.values() if n.kind == "ACT"]) == 1
+
+
+def test_a_requirement_ref_equal_to_an_actor_ref_does_not_break_the_patch() -> None:
+    draft = json.loads(json.dumps(DRAFT))
+    draft["requirements"][0]["ref"] = "patient"  # BR named like the actor
+    conversion = to_patch(AnalystDraft.model_validate(draft), turns_graph())
+    assert any("patient" in d and "повторяется" in d for d in conversion.dropped)
+    result = turns_graph().apply(conversion.patch, actor="agent")
+    ur = result.graph.nodes[result.id_map[conversion.refs["ur_book"]]]
+    assert ur.actor == result.id_map[conversion.refs["patient"]]  # type: ignore[union-attr]
+
+
+def test_a_link_to_a_shared_ref_goes_to_the_first_item_and_the_guard_drops_a_bad_one() -> None:
+    draft = json.loads(json.dumps(DRAFT))
+    draft["requirements"][0]["ref"] = "patient"  # BR named like the actor
+    draft["requirements"][1]["refines"] = ["patient"]  # so the UR now refines the actor
+    graph = turns_graph()
+    conversion = to_patch(AnalystDraft.model_validate(draft), graph)
+    kept = guarded(conversion.patch, graph, "analyst", [], conversion.dropped)
+    assert any("patient" in d and "повторяется" in d for d in kept.dropped)
+    graph.apply(kept.patch, actor="agent")
