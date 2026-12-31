@@ -58,6 +58,9 @@
   review: true
   replace: [requirements/functional.yaml, '"SMS отправляется не позднее чем через 1 минуту после создания записи"', '"SMS отправляется не позднее TBD"']
   expect: {ISO-004: [FR-005]}
+- name: twin_nfr_with_other_number
+  edit: [[requirements/nonfunctional.yaml, NFR-005, statement, "Новый клиент должен завершать онлайн-запись не более чем за 5 минут в 90% попыток."]]
+  expect: {ISO-006: [NFR-004, NFR-005]}
 
 # --- TRC: трассировка --------------------------------------------------------------------------
 - name: br003_not_refined

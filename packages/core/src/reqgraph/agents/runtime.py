@@ -71,8 +71,9 @@ class RunContext:
     max_turns: int = 40  # interview questions (03_agents)
     reviewer: Literal["llm", "template"] = "llm"  # template: the «without Reviewer» ablation
     # free: no coverage tracker (M1, H1); questionnaire: fixed questions, no model (B3, T-405);
+    # hybrid: the questionnaire first, then the coverage tracker (after S6, T-802);
     # script: the questions of a kept interview in order, no model (replays, T-806)
-    interviewer: Literal["coverage", "free", "questionnaire", "script"] = "coverage"
+    interviewer: Literal["coverage", "free", "questionnaire", "hybrid", "script"] = "coverage"
     script: tuple[str, ...] = ()  # the questions of interviewer="script"
     # T-806: the Analyst sees its assumptions and updates what a client told in general words
     # once the details come; off — the Analyst of S6

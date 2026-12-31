@@ -31,6 +31,22 @@ DONE = {"done": True}  # the answer that ends the interview early («/готов
 RECENT_TURNS = 8  # turns the interviewer sees verbatim
 SAME_AREA = 2  # questions in a row about one area; then the next gap goes first
 FACTS_SHOWN = 8  # told facts of an area the interviewer sees, the latest
+TRACKED = ("coverage", "hybrid")  # interviewers led by the coverage tracker (M2, the hybrid)
+# The area of each question of interviewer/questionnaire.md, in its order (B3 reports, the hybrid)
+QUESTIONNAIRE_AREAS: tuple[Area | None, ...] = (
+    "goals",
+    "stakeholders",
+    "scenarios",
+    "scenarios",
+    "exceptions",
+    "data",
+    "rules",
+    "integrations",
+    "nfr",
+    "nfr",
+    "constraints",
+    None,
+)
 
 
 class ReferenceProject(RuntimeError):
@@ -104,7 +120,7 @@ def render_question(state: RunState, ctx: RunContext) -> tuple[str, str]:
         for n in state["graph"].nodes_of(kind)
         if n.assumption
     ]
-    name = "interviewer/ask" if ctx.interviewer == "coverage" else "interviewer/ask_free"
+    name = "interviewer/ask" if ctx.interviewer in TRACKED else "interviewer/ask_free"
     found = next_gaps(state)
     areas = [area for area, _, _ in found[:3]]
     facts = facts_by_area(state["graph"], areas)
@@ -138,19 +154,42 @@ def questionnaire() -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
+def in_questionnaire(state: RunState, ctx: RunContext) -> bool:
+    """B3 asks only the questionnaire; the hybrid asks it first, then the tracker of M2 goes on."""
+    if ctx.interviewer == "questionnaire":
+        return True
+    return ctx.interviewer == "hybrid" and state["turns"] < len(QUESTIONNAIRE_AREAS)
+
+
+def tracking(state: RunState, ctx: RunContext) -> bool:
+    """Whether the coverage tracker leads the interview now: M2, the hybrid after its questions."""
+    return ctx.interviewer in TRACKED and not in_questionnaire(state, ctx)
+
+
 async def interviewer(state: RunState, runtime: Runtime[RunContext]) -> dict[str, Any]:
     ctx = start(runtime, "interviewer")
     if state["stop"] is not None:
         return {}
-    if ctx.interviewer in ("questionnaire", "script"):  # B3 or a replay: no model asks
-        questions = questionnaire() if ctx.interviewer == "questionnaire" else list(ctx.script)
-        if state["turns"] >= len(questions):
-            ctx.events.emit("interview_end", reason=ctx.interviewer, turns=state["turns"])
+    if ctx.interviewer == "script":  # a replay (T-806): the kept questions in order, no model
+        if state["turns"] >= len(ctx.script):
+            ctx.events.emit("interview_end", reason="script", turns=state["turns"])
             return {"question": None, "interview_done": True}
         ctx.events.emit("question", turn=state["turns"] + 1, area=None)
         return {
-            "question": questions[state["turns"]],
+            "question": ctx.script[state["turns"]],
             "asked_areas": [*state["asked_areas"], None],
+        }
+    if in_questionnaire(state, ctx):  # B3 and the hybrid's start: a fixed question, no model
+        questions = questionnaire()
+        if state["turns"] >= len(questions):
+            ctx.events.emit("interview_end", reason=ctx.interviewer, turns=state["turns"])
+            return {"question": None, "interview_done": True}
+        # B3 keeps no areas (as in S6); the hybrid tells the tracker what has been asked
+        area = QUESTIONNAIRE_AREAS[state["turns"]] if ctx.interviewer == "hybrid" else None
+        ctx.events.emit("question", turn=state["turns"] + 1, area=area)
+        return {
+            "question": questions[state["turns"]],
+            "asked_areas": [*state["asked_areas"], area],
         }
     prompt, name = render_question(state, ctx)
     template = load_prompt(name)
@@ -161,7 +200,7 @@ async def interviewer(state: RunState, runtime: Runtime[RunContext]) -> dict[str
     except BudgetExceeded:
         ctx.events.emit("stop", reason="budget", node="interviewer")
         return {"stop": "budget"}
-    if ctx.interviewer == "coverage" and (found := flaws(question.text)):
+    if ctx.interviewer in TRACKED and (found := flaws(question.text)):
         # T-321: a narrow question is asked again once; the second one is kept as it is
         ctx.events.emit("question_retry", turn=state["turns"] + 1, reasons=len(found))
         note = load_prompt("interviewer/retry").render(question=question.text, flaws=found)
@@ -218,7 +257,7 @@ async def coverage(state: RunState, runtime: Runtime[RunContext]) -> dict[str, A
     stopped."""
     ctx = start(runtime, "coverage")
     counted = coverage_of(state["graph"], state["coverage"].need)
-    tracker = ctx.interviewer == "coverage"
+    tracker = tracking(state, ctx)
     left = queue(counted, state["graph"], state["asked_areas"])
     reached = tracker and counted.complete and not left  # every area asked once (T-305, T-318)
     saturated = tracker and not counted.complete and not left

@@ -1,11 +1,21 @@
-"""ISO-001…005: quality of requirement wording (own checklist after ISO/IEC/IEEE 29148, no text
-of the standard): no vague words, one requirement — one statement, verifiable, no TBD, EARS form."""
+"""ISO-001…006: quality of requirement wording (own checklist after ISO/IEC/IEEE 29148, no text
+of the standard): no vague words, one requirement — one statement, verifiable, no TBD, EARS form,
+no two similar requirements with different numbers."""
 
 import re
 
+from rapidfuzz import fuzz
+
 from reqgraph.checks.base import BaseCheck, CheckContext, Finding
 from reqgraph.checks.registry import register
-from reqgraph.checks.text import REQUIREMENT_KINDS, requirement_texts, vague_terms, words
+from reqgraph.checks.text import (
+    REQUIREMENT_KINDS,
+    Quantity,
+    quantities,
+    requirement_texts,
+    vague_terms,
+    words,
+)
 from reqgraph.graph.graph import ArtifactGraph
 from reqgraph.graph.nodes import FunctionalReq, Node, NonFunctionalReq
 
@@ -196,3 +206,85 @@ class EarsForm(BaseCheck):
                     )
                 )
         return found
+
+
+_SIMILAR = 85  # rapidfuzz token_sort_ratio of the lemmas without numbers (T-805)
+
+
+def _without_numbers(text: str, found: list[Quantity]) -> str:
+    """Lemmas of the text with every number taken out: the twins «за 2 минуты» and «за 4 минуты»
+    become the same «за минута»."""
+    for quantity in reversed(found):
+        text = text[: quantity.start] + text[quantity.end :]
+    return " ".join(w.lemma for w in words(text))
+
+
+def _actor_heads(graph: ArtifactGraph) -> set[str]:
+    """Lemmas of the first word of every role: «студент», «преподаватель», «заведующий»."""
+    heads = set()
+    for node in graph.nodes_of("ACT"):
+        first = next((w for w in words(str(getattr(node, "name", ""))) if len(w.text) > 2), None)
+        if first is not None:
+            heads.add(first.lemma)
+    return heads
+
+
+def _by_unit(found: list[Quantity]) -> dict[str, set[float]]:
+    values: dict[str, set[float]] = {}
+    for quantity in found:
+        values.setdefault(quantity.unit, set()).add(quantity.value)
+    return values
+
+
+def _number(value: float) -> str:
+    return f"{value:g}".replace(".", ",")
+
+
+@register
+class SameNumbers(BaseCheck):
+    id = "ISO-006"
+    title = "похожие требования не расходятся в числах"
+    group = "iso"
+    owner = "analyst"
+
+    def run(self, graph: ArtifactGraph, ctx: CheckContext) -> list[Finding]:
+        """Two requirements whose wording without numbers is the same, while a unit they share has
+        a number in each that the other lacks: «не более 4 минут» and «не более 2 минут» (T-805).
+        «с 5–7 минут до 1 минуты» and «до 1 минуты» do not conflict: one only adds a number.
+        Rules for different roles are not twins: «не более 10 книг у студента» and «не более
+        30 книг у преподавателя». A warning: reminders «за 24 часа» and «за 2 часа» can both be
+        meant."""
+        roles = _actor_heads(graph)
+        items = []
+        for node in _requirements(graph):
+            statement = str(getattr(node, "statement", ""))
+            found = quantities(statement)
+            if found:
+                items.append((node, _without_numbers(statement, found), _by_unit(found)))
+        findings = []
+        for index, (first, first_text, first_values) in enumerate(items):
+            for second, second_text, second_values in items[index + 1 :]:
+                units = [
+                    unit
+                    for unit in first_values.keys() & second_values.keys()
+                    if first_values[unit] - second_values[unit]
+                    and second_values[unit] - first_values[unit]
+                ]
+                if not units or fuzz.token_sort_ratio(first_text, second_text) < _SIMILAR:
+                    continue
+                if (set(first_text.split()) ^ set(second_text.split())) & roles:
+                    continue  # the same rule for two different roles
+                unit = sorted(units)[0]
+                was = ", ".join(_number(v) for v in sorted(first_values[unit]))
+                now = ", ".join(_number(v) for v in sorted(second_values[unit]))
+                findings.append(
+                    self.finding(
+                        "warning",
+                        [first.id, second.id],
+                        f"{first.id} и {second.id} говорят почти одно и то же, но числа разные: "
+                        f"{was} и {now} ({unit})",
+                        hint="уточните у заказчика, какое число верное, и оставьте одно "
+                        "требование; если оба нужны, назовите в тексте, чем они отличаются",
+                    )
+                )
+        return findings

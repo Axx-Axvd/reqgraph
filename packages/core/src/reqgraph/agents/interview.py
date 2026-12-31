@@ -98,7 +98,7 @@ async def interview_project(
     max_turns: int | None = None,
     max_iter: int | None = None,
     reviewer: Literal["llm", "template"] = "llm",
-    interviewer: Literal["coverage", "free", "questionnaire", "script"] = "coverage",
+    interviewer: Literal["coverage", "free", "questionnaire", "hybrid", "script"] = "coverage",
     script: tuple[str, ...] = (),
     refine: bool = False,
     self_checks: bool = True,

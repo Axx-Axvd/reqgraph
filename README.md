@@ -42,7 +42,7 @@ reqgraph treats requirements the way software teams treat code. Code is not acce
 
 To make this possible, all artifacts are stored in one graph. Every requirement, process step and interview turn is a separate node with its own identifier, and the edges between nodes record origin and implementation: a requirement is derived from a given turn, a process step implements a given requirement. Diagrams are also stored as text (JSON for processes, DBML for data, PlantUML and Structurizr for other models), so they can be parsed and checked by a program. The language model does not write BPMN: it describes the process in a simplified format, and a compiler builds the BPMN from it, so the diagram always conforms to the standard.
 
-There are 23 checks. They detect specific defects: an invalid diagram file, a process with no way out, wording without a measurable criterion, a requirement not implemented in any diagram, a diagram element with no requirement behind it. The same input always gives the same result.
+There are 24 checks. They detect specific defects: an invalid diagram file, a process with no way out, wording without a measurable criterion, a requirement not implemented in any diagram, a diagram element with no requirement behind it. The same input always gives the same result.
 
 The interview is not conducted from memory either. A coverage tracker counts what is already known across nine areas (goals, stakeholders, scenarios, exceptions, data, rules, integrations, quality requirements, constraints), and the next question targets the least covered area.
 
@@ -77,7 +77,7 @@ A run on a bakery brief:
 | Interview | from memory; exceptions and quality requirements are missed | the next question is chosen by gaps in coverage |
 | Origin of a requirement | cannot be traced after a week | every requirement links to the client's answer |
 | Diagrams | drawn separately, drift from the text | stored as code, linked to requirements, checked |
-| Text from a language model | not checked | 23 checks without AI; errors go back to the agents |
+| Text from a language model | not checked | 24 checks without AI; errors go back to the agents |
 | SRS and GOST specification | filled in twice by hand | one graph, two documents |
 | First draft | about a day | target: about an hour |
 
@@ -128,7 +128,7 @@ The full method is described in [docs/tech-design/09_eval.md](docs/tech-design/0
 
 The project is ahead of schedule: by the plan, S5 starts on 11 January and S6 on 25 January. Implemented so far:
 
-- the core: the graph and its storage in project files, the process format with a compiler to BPMN 2.0, data models in DBML, use case diagrams in PlantUML and C4 in Structurizr, diagram rendering through Kroki, 23 checks and the `reqgraph check` command;
+- the core: the graph and its storage in project files, the process format with a compiler to BPMN 2.0, data models in DBML, use case diagrams in PlantUML and C4 in Structurizr, diagram rendering through Kroki, 24 checks and the `reqgraph check` command;
 - the agents: the run graph on LangGraph, the Analyst, Modeler, Standards and Reviewer agents, a repair loop that detects repeated errors, the `reqgraph init` and `reqgraph run` commands ([demo](docs/demo/m2.md));
 - the interview: `reqgraph interview` with pause and resume, 15 scenarios with hidden requirements, a simulated client with three characters (cooperative, vague, contradictory) and four levels of IT literacy, which reveals a requirement only when asked about its topic;
 - metrics computed by a script: recall through embeddings and a judge model of another family than the agents, plus ambiguity, validity, soundness and traceability from the checks. The judge agrees with the author's manual labels with Cohen's kappa 0.815 on 43 pairs (95% interval 0.63–0.95; 0.858 on the dev-03 subset, [report](evals/reports/labels/agreement-results-2026-10-28-free-check-dev03.md)); a check on 200 pairs is ahead;
