@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- evals: `python -m reqgraph_evals.semcheck` — R4 outside S6: defects of four types injected into kept dev projects and a garage61 copy by templates with a key, a checker of meaning (self-check against another model family with a code filter), matching by place and type and the decision rule computed by code (T-804)
 - evals: `python -m reqgraph_evals.parse` — R1–R3 outside S6: one request with a strong prompt, the same plus checks and one repair, and a stronger model against the kept conveyor on saved dev transcripts, with the decision rule computed by code; `structured()` takes a per-request `timeout_s`
 - evals: the S6 report names the runs stopped by the run budget, by method (T-605)
 - evals: the final S6 matrix (180 runs on the test scenarios) and its report; /eval shows the S6 results instead of the dev run, with the plan's limitations next to the conclusions (T-602, T-605)
