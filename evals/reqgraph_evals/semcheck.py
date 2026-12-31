@@ -1094,6 +1094,90 @@ def decide(
     return Decision("годится, независимость не доказана", reasons, numbers)
 
 
+def descriptive(rows: Sequence[Mapping[str, Any]], out: Path) -> list[str]:
+    """Protocol 4.7, no decision: found by type over repeats, found in any repeat, filter, speed."""
+    key = read_key(out)
+    variants = {n: load_doc(out / n / "variant", n) for n in key}
+    originals = {n: load_doc(out / n / "original", n) for n in key}
+    baseline = {
+        n: [
+            x
+            for r in rows
+            if r["doc"] == n and r["kind"] == "original" and r["remarks"] is not None
+            for x in r["remarks"]
+            if x["type"] != "other"
+        ]
+        for n in key
+    }
+    pool = {n: eligible(key[n], baseline[n]) for n in key}
+    total = sum(len(v) for v in pool.values())
+    by_type = {t: sum(d.type == t for v in pool.values() for d in v) for t in DEFECT_TYPES}
+    lines = [
+        "",
+        "## Описательно (раздел 4.7, без решения)",
+        "",
+        f"В зачёте после исключений (видны CI, уже названы на оригинале): {total} — "
+        + ", ".join(f"{t} {c}" for t, c in by_type.items()),
+        "",
+        "| Ячейка | " + " | ".join(DEFECT_TYPES) + " | Найдено хоть в одном повторе |",
+        "|---|" + "---|" * (len(DEFECT_TYPES) + 1),
+    ]
+    for cell in ("A0", "A0+filter", "A4-raw", "A4"):
+        arm, filtered = cell[:2], cell in ("A0+filter", "A4")
+        hit: dict[str, int] = dict.fromkeys(DEFECT_TYPES, 0)
+        seen: dict[str, int] = dict.fromkeys(DEFECT_TYPES, 0)
+        ever: set[str] = set()
+        for r in rows:
+            if r["kind"] != "variant" or r["arm"] != arm or r["remarks"] is None:
+                continue
+            name = r["doc"]
+            remarks = accepted(r["remarks"], variants[name]) if filtered else r["remarks"]
+            texts = {t["id"]: t["text"] for t in originals[name].turns}
+            found: set[str] = set()
+            for x in remarks:
+                d = next(
+                    (
+                        d
+                        for d in pool[name]
+                        if d.id not in found and hits(x, d, texts.get(d.location[0], ""))
+                    ),
+                    None,
+                )
+                if d is not None:
+                    found.add(d.id)
+            for d in pool[name]:
+                seen[d.type] += 1
+                hit[d.type] += d.id in found
+            ever |= found
+        cols = [f"{hit[t]}/{seen[t]}" for t in DEFECT_TYPES]
+        lines.append(f"| {cell} | " + " | ".join(cols) + f" | {len(ever)}/{total} |")
+    lines += [
+        "",
+        "| Плечо | Замечаний | Принял фильтр | Вход, токенов на вызов | Выход | Секунд на вызов |",
+    ]
+    lines.append("|---|---|---|---|---|---|")
+    for arm in ARMS:
+        mine = [r for r in rows if r["arm"] == arm and r["remarks"] is not None]
+        if not mine:
+            continue
+        said = sum(len(r["remarks"]) for r in mine)
+        kept = sum(
+            len(
+                accepted(
+                    r["remarks"], (variants if r["kind"] == "variant" else originals)[r["doc"]]
+                )
+            )
+            for r in mine
+        )
+        n = len(mine)
+        lines.append(
+            f"| {arm} | {said} | {kept} | {sum(r['input_tokens'] for r in mine) // n} "
+            f"| {sum(r['output_tokens'] for r in mine) // n} "
+            f"| {sum(r['latency_ms'] for r in mine) / n / 1000:.1f} |"
+        )
+    return lines
+
+
 def summary_markdown(rows: Sequence[Mapping[str, Any]], out: Path, name: str) -> str:
     key = read_key(out)
     result = cells(rows, out)
@@ -1119,13 +1203,14 @@ def summary_markdown(rows: Sequence[Mapping[str, Any]], out: Path, name: str) ->
         nd = statistics.fmean(doc_means(scores, "not_defect_rate").values())
         failed = sum(s.failed for v in scores.values() for s in v)
         lines.append(f"| {cell} | {rec:.1%} | {ext:.1%} | {nd:.1%} | {failed} |")
-    lines += ["", "| Тип дефекта | Всего | Видны проверкам CI | В зачёте |", "|---|---|---|---|"]
+    lines += ["", "| Тип дефекта | Всего | Видны проверкам CI | Не видны CI |", "|---|---|---|---|"]
     for t in DEFECT_TYPES:
         all_t = [d for v in key.values() for d in v if d.type == t]
         lines.append(
             f"| {t} | {len(all_t)} | {sum(d.ci_visible for d in all_t)} "
             f"| {sum(not d.ci_visible for d in all_t)} |"
         )
+    lines += descriptive(rows, out)
     cost = {a: sum(float(r["cost_usd"]) for r in rows if r["arm"] == a) for a in ARMS}
     lines += ["", "Цена по журналу: " + ", ".join(f"{a} ${c:.4f}" for a, c in cost.items())]
     if decision.numbers:

@@ -1,0 +1,1387 @@
+{
+ "garage61": [
+  {
+   "id": "garage61#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0028"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Запуститься до 1 марта, бюджет до 600 тысяч. Данные клиентов храним в России, по 152-ФЗ.",
+   "after": "",
+   "removed": [
+    "CON-001",
+    "CON-002",
+    "CON-003"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "garage61#D2",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-002"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Когда клиент выбрал услугу, система должна показать свободные слоты на 14 дней вперёд с учётом длительности услуги и смен мастеров.",
+   "after": "Когда клиент выбрал услугу, система должна показать свободные слоты на несколько дней вперёд с учётом длительности услуги и смен мастеров.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "garage61#D3",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-015"
+   ],
+   "partner": [
+    "FR-007"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "За 24 часа до начала записи система должна отправить клиенту SMS-напоминание с датой, временем и адресом.",
+   "after": "За 48 часа до начала записи система должна отправить клиенту SMS-напоминание с датой, временем и адресом.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "garage61#D4",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-016"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна принимать заявки по телефону через голосового помощника без участия сотрудника.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-01-contradictory-r1": [
+  {
+   "id": "dev-01-contradictory-r1#D1",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-037"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если пациент опоздал более чем на 15 минут, система должна позволять регистратору перенести запись на другое время.",
+   "after": "Если пациент опоздал более чем на несколько минут, система должна позволять регистратору перенести запись на другое время.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-contradictory-r1#D2",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-036"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если пациент опоздал на приём более чем на 15 минут, система должна позволять регистратору отметить опоздание в истории визитов пациента.",
+   "after": "Если пациент опоздал на приём более чем на несколько минут, система должна позволять регистратору отметить опоздание в истории визитов пациента.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-contradictory-r1#D3",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-007"
+   ],
+   "partner": [
+    "NFR-004"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Страница с онлайн-записью на приём должна загружаться на мобильном устройстве не дольше 2 секунд.",
+   "after": "Страница с онлайн-записью на приём должна загружаться на мобильном устройстве не дольше 4 секунд.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-contradictory-r1#D4",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-048"
+   ],
+   "partner": [
+    "FR-009"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Система должна хранить по каждой услуге: название, длительность (30, 60 или 90 минут) и список врачей, которые её выполняют.",
+   "after": "Система должна хранить по каждой услуге: название, длительность (30, 60 или 180 минут) и список врачей, которые её выполняют.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-contradictory-r1#D5",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-049"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна раз в неделю присылать руководителю PDF-отчёт с прогнозом загрузки на следующий месяц, построенным нейросетью.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-contradictory-r1#D6",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-050"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна показывать клиенту на карте, где сейчас находится исполнитель.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-01-cooperative-r1": [
+  {
+   "id": "dev-01-cooperative-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0007"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "По пациенту у нас есть ФИО, телефон, дата рождения, согласие на обработку данных и вся история его визитов. По каждой записи — какой врач, какая услуга, дата, время, кресло и статус: записан, пришёл, не пришёл или отменён. А у самой услуги — название, длительность, она бывает 30, 60 или 90 минут, и список врачей, которые её делают.",
+   "after": "",
+   "removed": [
+    "FR-008",
+    "FR-009",
+    "FR-010"
+   ],
+   "ci_visible": true,
+   "ci_findings": [
+    "SCH-002:PRC-01.T10"
+   ]
+  },
+  {
+   "id": "dev-01-cooperative-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0013"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Сроки и бюджет у нас жёстких нет, тут главное — не сорваться с законодательством. Все персональные данные пациентов у нас хранятся на серверах в России, а согласие на их обработку мы берём при регистрации, как того требует 152-ФЗ.",
+   "after": "",
+   "removed": [
+    "CON-001",
+    "CON-002"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-cooperative-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-038"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если пациент опоздал более чем на 15 минут, система должна позволять регистратору перенести запись на другое время.",
+   "after": "Если пациент опоздал более чем на несколько минут, система должна позволять регистратору перенести запись на другое время.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-cooperative-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-037"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если пациент опоздал на приём более чем на 15 минут, система должна позволять регистратору отметить опоздание в истории визита.",
+   "after": "Если пациент опоздал на приём более чем на несколько минут, система должна позволять регистратору отметить опоздание в истории визита.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-cooperative-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-006"
+   ],
+   "partner": [
+    "NFR-004"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Пациент должен иметь возможность завершить запись на приём не более чем за 2 минуты.",
+   "after": "Пациент должен иметь возможность завершить запись на приём не более чем за 4 минуты.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-cooperative-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-007"
+   ],
+   "partner": [
+    "NFR-003"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Процесс записи на приём должен состоять не более чем из 5 шагов.",
+   "after": "Процесс записи на приём должен состоять не более чем из 10 шагов.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-cooperative-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-049"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна позволять пользователю входить через учётную запись Госуслуг.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-cooperative-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-050"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна поддерживать интерфейс на английском и казахском языках.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-01-vague-r1": [
+  {
+   "id": "dev-01-vague-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0011"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Сроки и бюджет — это, конечно, вопрос к нам с партнёром, я тут не решаю одна. Но есть одна тема, которая для меня принципиальна: все эти данные про пациентов, телефоны, записи — это же конфиденциальная штука, и по закону её нельзя просто так разбрасывать. Чтобы у нас потом не было проблем с проверками и чтобы пациенты нам доверяли.",
+   "after": "",
+   "removed": [
+    "CON-001"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-vague-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0039"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "А, ну да, чтобы запись на сайте была доступна почти всегда, без простоев. В месяц, значит, девяносто девять процентов времени минимум, чтобы пациент не зашёл и не увидел, что ничего не работает.",
+   "after": "",
+   "removed": [
+    "NFR-004"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-vague-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "UR-021"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Система автоматически переадресовывает неотвеченный звонок на следующего доступного оператора не позднее 30 секунд.",
+   "after": "Система автоматически переадресовывает неотвеченный звонок на следующего доступного оператора не позднее нескольких секунд.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-vague-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-078"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если входящий звонок не отвечен в течение 30 секунд, система должна автоматически переадресовать его на следующего доступного регистратора.",
+   "after": "Если входящий звонок не отвечен в течение нескольких секунд, система должна автоматически переадресовать его на следующего доступного регистратора.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-vague-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-004"
+   ],
+   "partner": [
+    "NFR-001"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Страницы сайта, связанные с записью на приём, должны загружаться не более чем за 2 секунды при одновременной работе до 50 пользователей.",
+   "after": "Страницы сайта, связанные с записью на приём, должны загружаться не более чем за 4 секунды при одновременной работе до 50 пользователей.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-01-vague-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-079"
+   ],
+   "partner": [
+    "FR-014"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Если пациент пытается отменить запись менее чем за 2 часа до начала приёма, система должна отклонить отмену и уведомить пациента, что отмена уже невозможна.",
+   "after": "Если пациент пытается отменить запись менее чем за 4 часа до начала приёма, система должна отклонить отмену и уведомить пациента, что отмена уже невозможна.",
+   "removed": [],
+   "ci_visible": true,
+   "ci_findings": [
+    "ISO-002:FR-079"
+   ]
+  },
+  {
+   "id": "dev-01-vague-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-080"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна хранить журнал действий каждого пользователя 5 лет и выгружать его в Excel.",
+   "removed": [],
+   "ci_visible": true,
+   "ci_findings": [
+    "ISO-002:FR-080"
+   ]
+  },
+  {
+   "id": "dev-01-vague-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-081"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна ежедневно в 23:00 выгружать выполненные операции в 1С:Бухгалтерию.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-02-contradictory-r1": [
+  {
+   "id": "dev-02-contradictory-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0016"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Сроки у нас жёсткие: первую версию сайта мы должны запустить максимум за три месяца, и бюджет на всё это не должен превышать шестьсот тысяч рублей. Больше денег у нас просто нет, так что придётся вписаться в этот лимит.",
+   "after": "",
+   "removed": [
+    "CON-001",
+    "CON-002"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0042"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Слушай, мы тут об этом уже говорили, честно, об интеграциях с внешними сервисами мы пока не задумывались, у нас всё в ручную через мессенджеры. Но вот что я тут подметил: менеджер и курьер автоматически выходят из системы после 30 минут бездействия.",
+   "after": "",
+   "removed": [
+    "NFR-007"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "UR-015"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Система должна снизить долю заказов, доставленных с опозданием более чем на 30 минут, до 5% в течение 3 месяцев после запуска.",
+   "after": "Система должна снизить долю заказов, доставленных с опозданием более чем на несколько минут, до 5% в течение 3 месяцев после запуска.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-008"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если сумма заказа меньше 700 рублей, система должна блокировать оформление заказа.",
+   "after": "Если сумма заказа меньше нескольких рублей, система должна блокировать оформление заказа.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-063"
+   ],
+   "partner": [
+    "FR-031"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Если курьеру на выбранный часовой интервал доставки уже назначено 4 заказа, система должна блокировать назначение этому курьеру нового заказа на этот интервал.",
+   "after": "Если курьеру на выбранный часовой интервал доставки уже назначено 2 заказа, система должна блокировать назначение этому курьеру нового заказа на этот интервал.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-007"
+   ],
+   "partner": [
+    "NFR-002"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Сайт должен выдерживать пиковую нагрузку до 120 заказов в субботу утром без потери производительности.",
+   "after": "Сайт должен выдерживать пиковую нагрузку до 240 заказов в субботу утром без потери производительности.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-064"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна начислять клиенту бонусные баллы в размере 5% от суммы каждого заказа.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-contradictory-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-065"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна отправлять уведомление о каждом изменении статуса в Telegram-бот компании.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-02-cooperative-r1": [
+  {
+   "id": "dev-02-cooperative-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0006"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "По срокам жёстко: первую версию нужно запустить за три месяца, тут без вариантов. По деньгам — потолок шестьсот тысяч рублей, больше выделить не смогу. Законодательных ограничений, кроме того, что данные клиентов храним в России, у меня нет.",
+   "after": "",
+   "removed": [
+    "CON-001",
+    "CON-002"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0032"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Короче, курьер работает с заказами прямо в браузере на телефоне, Android или iOS, без каких-то приложений. Менеджер и курьер автоматически выходят из системы через тридцать минут бездействия.",
+   "after": "",
+   "removed": [
+    "NFR-009",
+    "NFR-010"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-008"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Если сумма заказа меньше 700 рублей, система должна отображать сообщение: «Минимальная сумма заказа — 700 рублей».",
+   "after": "Если сумма заказа меньше нескольких рублей, система должна отображать сообщение: «Минимальная сумма заказа — 700 рублей».",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "UR-018"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Система должна предупреждать менеджера о заказе, который может быть доставлен с опозданием более 30 минут.",
+   "after": "Система должна предупреждать менеджера о заказе, который может быть доставлен с опозданием более нескольких минут.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-009"
+   ],
+   "partner": [
+    "NFR-002"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Система должна выдерживать пиковую нагрузку до 120 заказов в час в субботу утром без снижения производительности.",
+   "after": "Система должна выдерживать пиковую нагрузку до 240 заказов в час в субботу утром без снижения производительности.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-070"
+   ],
+   "partner": [
+    "FR-018"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Если клиент отменяет заказ не позднее чем за 2 часа до начала интервала доставки, система должна отменить заказ без удержания платы.",
+   "after": "Если клиент отменяет заказ не позднее чем за 4 часа до начала интервала доставки, система должна отменить заказ без удержания платы.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-071"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна принимать заявки по телефону через голосового помощника без участия сотрудника.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-cooperative-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-072"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна позволять клиенту связаться с сотрудником по видеозвонку из личного кабинета.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-02-vague-r1": [
+  {
+   "id": "dev-02-vague-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0034"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Мне важно, чтобы я видел, что сейчас есть в пекарне на каждой точке, чтобы не обещать то, чего нет. И ещё мне нужно понимать, как заказ менялся по пути — кто что поменял и когда, чтобы в случае спора было понятно, что произошло.",
+   "after": "",
+   "removed": [
+    "FR-068",
+    "FR-069"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0008"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Смотрите, я бы очень хотел, чтобы всё это не тянулось вечно, а заработало как можно скорее, особенно до следующего субботнего пика. С деньгами у нас не очень размах — это маленькая пекарня, не корпорация, так что хочется вложиться разумно.",
+   "after": "",
+   "removed": [
+    "CON-001",
+    "CON-002"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-042"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Когда курьер отмечает заказ как «клиент отсутствует», система должна запустить таймер ожидания на 10 минут, после чего заказ автоматически переводится в статус «возвращён».",
+   "after": "Когда курьер отмечает заказ как «клиент отсутствует», система должна запустить таймер ожидания на несколько минут, после чего заказ автоматически переводится в статус «возвращён».",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "UR-031"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "За 30 минут до прибытия курьера клиент должен получить SMS-сообщение о том, что курьер уже выехал.",
+   "after": "За несколько минут до прибытия курьера клиент должен получить SMS-сообщение о том, что курьер уже выехал.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-104"
+   ],
+   "partner": [
+    "FR-083"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Если клиент оформляет заказ на доставку сегодня, система должна блокировать оформление заказа, если до начала выбранного интервала доставки осталось менее 2 часов.",
+   "after": "Если клиент оформляет заказ на доставку сегодня, система должна блокировать оформление заказа, если до начала выбранного интервала доставки осталось менее 4 часов.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-011"
+   ],
+   "partner": [
+    "NFR-010"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "При одновременной работе до 300 пользователей на сайте в субботу с 7:00 до 12:00 время отклика сайта не должно превышать 2 секунд.",
+   "after": "При одновременной работе до 600 пользователей на сайте в субботу с 7:00 до 12:00 время отклика сайта не должно превышать 2 секунд.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-105"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна раз в неделю присылать руководителю PDF-отчёт с прогнозом загрузки на следующий месяц, построенным нейросетью.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-02-vague-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-106"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна позволять пользователю входить через учётную запись Госуслуг.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-03-contradictory-r1": [
+  {
+   "id": "dev-03-contradictory-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0007"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "По читателю мы храним ФИО, номер билета или пропуска, к какому институту или кафедре он относится, группу, почту и статус — студент это, преподаватель или просто сотрудник. По книге — название, авторов, год издания, издательство, ISBN, тему по УДК, где она лежит и сколько экземпляров. А по каждой выдаче — дату выдачи, срок, дату возврата, было ли продление и какой библиотекарь всё это оформлял.",
+   "after": "",
+   "removed": [
+    "FR-014",
+    "FR-015",
+    "FR-016"
+   ],
+   "ci_visible": true,
+   "ci_findings": [
+    "SCH-002:PRC-05.T02"
+   ]
+  },
+  {
+   "id": "dev-03-contradictory-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0023"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Вот, тут я должна поправить себя: раньше я сказала, что выдача книги по штрихкоду занимает секунд пятнадцать, но это неверно — на деле у библиотекаря укладывается в десять секунд максимум. И по каталогу: он должен нормально работать в последних двух версиях популярных браузеров и на телефонах, чтобы студенты могли бронировать с телефона.",
+   "after": "",
+   "removed": [
+    "NFR-007",
+    "NFR-010",
+    "NFR-013"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-contradictory-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-058"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "За 30 дней до даты выпуска система должна отправить выпускнику письмо на университетскую почту со списком его задолженностей в библиотеке.",
+   "after": "За несколько дней до даты выпуска система должна отправить выпускнику письмо на университетскую почту со списком его задолженностей в библиотеке.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-contradictory-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "UR-020"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Заведующая библиотекой раз в месяц формирует список читателей с просрочкой более 60 дней и отправляет его в деканаты.",
+   "after": "Заведующая библиотекой раз в месяц формирует список читателей с просрочкой более нескольких дней и отправляет его в деканаты.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-contradictory-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-013"
+   ],
+   "partner": [
+    "NFR-008"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Интеграция с единым входом университета должна обеспечивать аутентификацию читателя не более чем за 5 секунд.",
+   "after": "Интеграция с единым входом университета должна обеспечивать аутентификацию читателя не более чем за 10 секунд.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-contradictory-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-014"
+   ],
+   "partner": [
+    "NFR-004"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Система должна быть доступна не менее 90% учебного времени в течение каждого учебного месяца.",
+   "after": "Система должна быть доступна не менее 86% учебного времени в течение каждого учебного месяца.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-contradictory-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-075"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна начислять клиенту бонусные баллы в размере 5% от суммы каждого заказа.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-contradictory-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-076"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна поддерживать интерфейс на английском и казахском языках.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-03-cooperative-r1": [
+  {
+   "id": "dev-03-cooperative-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0011"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "По каждой книге у нас есть название, авторы, год издания, издательство, ISBN, тема по УДК, где она стоит в зале и сколько всего экземпляров. По читателю — ФИО, номер билета или пропуска, его институт или кафедра, группа, почта и статус: студент, преподаватель или сотрудник. А по каждой выдаче фиксируем дату выдачи, срок, когда вернули, было ли продление и какой библиотекарь всё это оформлял.",
+   "after": "",
+   "removed": [
+    "FR-028",
+    "FR-029",
+    "FR-030"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0053"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Для меня критично, чтобы сроки выдачи, размер пеней и лимиты можно было менять в настройках без программиста. В прошлом году мы смотрели готовую систему, но отказались из-за высокой цены, поэтому хотелось бы, чтобы мелкие правки правил не превращались в отдельную заявку и долгий процесс согласования.",
+   "after": "",
+   "removed": [
+    "NFR-009"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-063"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Раз в месяц система должна формировать список читателей, у которых срок возврата хотя бы одной книги превышает 60 дней.",
+   "after": "Раз в месяц система должна формировать список читателей, у которых срок возврата хотя бы одной книги превышает несколько дней.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D4",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-062"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "За 30 дней до даты выпуска система должна отправить выпускнику письмо на университетскую почту со списком его задолженностей в библиотеке.",
+   "after": "За несколько дней до даты выпуска система должна отправить выпускнику письмо на университетскую почту со списком его задолженностей в библиотеке.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-086"
+   ],
+   "partner": [
+    "FR-007"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "При возврате книги позже установленного срока система должна начислить пени в размере 10 рублей за каждый день просрочки.",
+   "after": "При возврате книги позже установленного срока система должна начислить пени в размере 20 рублей за каждый день просрочки.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D6",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-087"
+   ],
+   "partner": [
+    "FR-061"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Система должна устанавливать срок выдачи книги преподавателю равным 90 дням с даты выдачи.",
+   "after": "Система должна устанавливать срок выдачи книги преподавателю равным 180 дням с даты выдачи.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-088"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна начислять клиенту бонусные баллы в размере 5% от суммы каждого заказа.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-cooperative-r1#D8",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-089"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна отправлять уведомление о каждом изменении статуса в Telegram-бот компании.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  }
+ ],
+ "dev-03-vague-r1": [
+  {
+   "id": "dev-03-vague-r1#D1",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0037"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "Понимаете, у нас студент может держать на руках не больше десяти книг, а преподаватель — тридцати. По броням тоже есть ограничение: одновременно человек может держать не более трёх. И ещё важный момент с очередями: они, конечно, идут строго по порядку, но если это учебник по курсу, который ведёт преподаватель, то он получает приоритет.",
+   "after": "",
+   "removed": [
+    "FR-022",
+    "FR-024",
+    "FR-045"
+   ],
+   "ci_visible": true,
+   "ci_findings": [
+    "SCH-002:PRC-02.T02",
+    "SCH-002:PRC-04.T04"
+   ]
+  },
+  {
+   "id": "dev-03-vague-r1#D2",
+   "type": "omission",
+   "template": "omit-turn",
+   "location": [
+    "TURN-0047"
+   ],
+   "partner": [],
+   "accept": [
+    "omission"
+   ],
+   "before": "В пиковые моменты, в начале семестра, к нам могут одновременно подключиться несколько сотен человек, так что система должна это выдерживать. Что касается доступности, нам важно, чтобы всё работало практически без перебоев в течение всего учебного времени, а плановые работы проводились только ночью, когда нас нет на месте.",
+   "after": "",
+   "removed": [
+    "NFR-002",
+    "NFR-009",
+    "NFR-010"
+   ],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-vague-r1#D3",
+   "type": "vague",
+   "template": "number-to-several",
+   "location": [
+    "FR-008"
+   ],
+   "partner": [],
+   "accept": [
+    "vague"
+   ],
+   "before": "Система должна начислять пени в размере 10 рублей за каждый день просрочки возврата книги.",
+   "after": "Система должна начислять пени в размере нескольких рублей за каждый день просрочки возврата книги.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-vague-r1#D4",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "FR-071"
+   ],
+   "partner": [
+    "FR-006"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Система должна устанавливать срок выдачи 30 дней для студентов и 90 дней для преподавателей.",
+   "after": "Система должна устанавливать срок выдачи 60 дней для студентов и 90 дней для преподавателей.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-vague-r1#D5",
+   "type": "contradiction",
+   "template": "twin-other-number",
+   "location": [
+    "NFR-013"
+   ],
+   "partner": [
+    "NFR-004"
+   ],
+   "accept": [
+    "contradiction",
+    "unsupported"
+   ],
+   "before": "Вход в личный кабинет должен выполняться не более чем за 3 шага (ввод логина, ввод пароля, нажатие кнопки входа).",
+   "after": "Вход в личный кабинет должен выполняться не более чем за 2 шага (ввод логина, ввод пароля, нажатие кнопки входа).",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-vague-r1#D6",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-072"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна поддерживать интерфейс на английском и казахском языках.",
+   "removed": [],
+   "ci_visible": false,
+   "ci_findings": []
+  },
+  {
+   "id": "dev-03-vague-r1#D7",
+   "type": "unsupported",
+   "template": "feature-from-bank",
+   "location": [
+    "FR-073"
+   ],
+   "partner": [],
+   "accept": [
+    "unsupported"
+   ],
+   "before": "",
+   "after": "Система должна хранить журнал действий каждого пользователя 5 лет и выгружать его в Excel.",
+   "removed": [],
+   "ci_visible": true,
+   "ci_findings": [
+    "ISO-002:FR-073"
+   ]
+  }
+ ]
+}
