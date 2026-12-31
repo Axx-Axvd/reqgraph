@@ -333,3 +333,49 @@ async def test_a_budget_stop_on_the_second_question_stops_the_run(
     out = await interview(ctx).start()
     assert "__interrupt__" not in out and out["stop"] == "budget"
     assert {"type": "stop", "reason": "budget", "node": "interviewer"} in events_of(ctx, "stop")
+
+
+async def test_a_script_replays_the_questions_of_a_kept_interview_without_an_llm(
+    brief_context: Callable[..., RunContext],
+) -> None:
+    """T-806: interviewer="script" asks the kept questions in order and ends when they run out."""
+    script = ("Кто работает с системой?", "Что бывает, если клиент не пришёл?")
+    ctx = brief_context(interviewer="script", script=script, max_turns=5, max_iter=0)
+    run = interview(ctx, need=NO_NEED)
+    out = await run.start()
+    asked = [out["__interrupt__"][0].value["question"]]
+    out = await run.answer("Администратор.")
+    asked.append(out["__interrupt__"][0].value["question"])
+    out = await run.answer("Ждём 15 минут.")
+    assert "__interrupt__" not in out and asked == list(script)
+    assert "interviewer" not in [e["role"] for e in events_of(ctx, "llm_call")]
+    assert events_of(ctx, "interview_end")[0]["reason"] == "script"
+
+
+ASSUMED_FR = {
+    "ref": "fr_status",
+    "kind": "FR",
+    "title": "Статусы заказа",
+    "statement": "Система должна хранить статусы заказа: принят, готовится, доставлен.",
+    "area": "data",
+    "acceptance": ["У заказа хранится текущий статус"],
+    "assumption": True,
+}
+
+
+@pytest.mark.parametrize("refine", [False, True])
+async def test_the_refine_analyst_sees_its_assumptions_and_the_rule(
+    brief_context: Callable[..., RunContext], refine: bool
+) -> None:
+    """T-806: with refine the graph marks assumptions and the prompt ends with analyst/refine.md;
+    without it the prompt is the one of S6."""
+    prompts: list[str] = []
+    answers: list[dict[str, Any]] = [{"requirements": [ASSUMED_FR]}, {"requirements": []}]
+    models = stub_models() | {"analyst": recording(answers, prompts)}
+    ctx = brief_context(models=models, max_turns=1, max_iter=0, refine=refine)
+    run = interview(ctx, brief=BRIEF)
+    await run.start()
+    await run.answer("Статусы: новый, собирается, в пути, доставлен.")
+    rule = "Сказанное раньше в общих словах"
+    marked = "допущение] Статусы заказа"
+    assert (rule in prompts[1]) is refine and (marked in prompts[1]) is refine

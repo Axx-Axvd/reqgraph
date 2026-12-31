@@ -240,14 +240,23 @@ def _vague_terms() -> list[str]:
     return sorted(vocabulary["ru_lemmas"] | vocabulary["phrases"])
 
 
-def _view(graph: ArtifactGraph) -> list[str]:
-    """Requirements and actors as short lines: what the Analyst may see and change."""
+ASSUMED = "допущение"  # T-806: the mark of an assumption in the view of the refine Analyst
+
+
+def _view(graph: ArtifactGraph, *, assumptions: bool = False) -> list[str]:
+    """Requirements and actors as short lines: what the Analyst may see and change. With
+    assumptions (T-806) an assumption is marked, so the Analyst knows what to confirm."""
     lines = []
     for node in graph.view(ALLOWED["analyst"]).nodes.values():
         links = [f"{e.rel.value} {e.dst}" for e in graph.edges if e.src == node.id]
         text = getattr(node, "statement", None) or getattr(node, "name", "")
         title = getattr(node, "title", "")
-        head = f"{node.id} [{node.status}] {title}".rstrip()
+        status = (
+            f"{node.status}, {ASSUMED}"
+            if assumptions and getattr(node, "assumption", False)
+            else node.status
+        )
+        head = f"{node.id} [{status}] {title}".rstrip()
         lines.append(f"{head}: {text}" + (f" ({'; '.join(links)})" if links else ""))
     return lines
 
@@ -270,17 +279,22 @@ def new_turns(state: RunState) -> list[InterviewTurn]:
     return [t for t in turns if t.id > upto]  # TURN ids are issued in order, zero-padded
 
 
-def render(state: RunState, tasks: list[RepairTask]) -> str:
+def render(state: RunState, tasks: list[RepairTask], *, refine: bool = False) -> str:
+    """The prompt of the Analyst; refine (T-806) marks assumptions in the graph and adds the rule
+    of analyst/refine.md, the text of analyst/extract.md stays as in S6."""
     incremental = interviewing(state) and state["extracted_upto"] is not None
-    return load_prompt("analyst/extract").render(
+    prompt = load_prompt("analyst/extract").render(
         vague_terms=_vague_terms(),
         iso25010=get_args(ISO25010),
         areas=get_args(Area),
-        graph=_view(state["graph"]),
+        graph=_view(state["graph"], assumptions=refine),
         turns=new_turns(state),
         incremental=incremental,
         tasks=tasks,
     )
+    if not refine:
+        return prompt
+    return prompt + "\n\n" + load_prompt("analyst/refine").render(assumed=ASSUMED)
 
 
 LOST_FR = "ни одно ФТ не уточняет это ПТ"
@@ -354,7 +368,7 @@ async def analyst(state: RunState, runtime: Runtime[RunContext]) -> dict[str, An
             ctx.events.emit("skip", agent="analyst", reason="нет новых ответов")
             return {}
         read = {"extracted_upto": turns[-1].id}
-    prompt = render(state, mine)
+    prompt = render(state, mine, refine=ctx.refine)
     budget: list[BudgetState] = [state["budget"]]
 
     async def ask(text: str) -> Attempt:

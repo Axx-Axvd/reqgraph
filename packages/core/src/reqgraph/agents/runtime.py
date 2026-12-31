@@ -70,8 +70,13 @@ class RunContext:
     max_iter: int = 5  # repair rounds (05_ci)
     max_turns: int = 40  # interview questions (03_agents)
     reviewer: Literal["llm", "template"] = "llm"  # template: the «without Reviewer» ablation
-    # free: no coverage tracker (M1, H1); questionnaire: fixed questions, no model (B3, T-405)
-    interviewer: Literal["coverage", "free", "questionnaire"] = "coverage"
+    # free: no coverage tracker (M1, H1); questionnaire: fixed questions, no model (B3, T-405);
+    # script: the questions of a kept interview in order, no model (replays, T-806)
+    interviewer: Literal["coverage", "free", "questionnaire", "script"] = "coverage"
+    script: tuple[str, ...] = ()  # the questions of interviewer="script"
+    # T-806: the Analyst sees its assumptions and updates what a client told in general words
+    # once the details come; off — the Analyst of S6
+    refine: bool = False
     # False: agents do not check their own answers (B2, T-405) — only the schema parse stays
     self_checks: bool = True
 

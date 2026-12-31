@@ -98,7 +98,9 @@ async def interview_project(
     max_turns: int | None = None,
     max_iter: int | None = None,
     reviewer: Literal["llm", "template"] = "llm",
-    interviewer: Literal["coverage", "free", "questionnaire"] = "coverage",
+    interviewer: Literal["coverage", "free", "questionnaire", "script"] = "coverage",
+    script: tuple[str, ...] = (),
+    refine: bool = False,
     self_checks: bool = True,
     offline: bool = False,
     models: Mapping[str, Model] | None = None,
@@ -114,6 +116,7 @@ async def interview_project(
     text = brief if brief is not None else project.files.get(BRIEF_FILE)  # used at the start only
     options: dict[str, Any] = {"store": store, "offline": offline, "models": models or {}}
     options |= {"reviewer": reviewer, "interviewer": interviewer, "self_checks": self_checks}
+    options |= {"script": tuple(script), "refine": refine}
     if profile is not None:
         options["profile"] = profile
     if max_iter is not None:

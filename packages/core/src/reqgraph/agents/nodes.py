@@ -142,10 +142,10 @@ async def interviewer(state: RunState, runtime: Runtime[RunContext]) -> dict[str
     ctx = start(runtime, "interviewer")
     if state["stop"] is not None:
         return {}
-    if ctx.interviewer == "questionnaire":  # B3: the next fixed question, no model
-        questions = questionnaire()
+    if ctx.interviewer in ("questionnaire", "script"):  # B3 or a replay: no model asks
+        questions = questionnaire() if ctx.interviewer == "questionnaire" else list(ctx.script)
         if state["turns"] >= len(questions):
-            ctx.events.emit("interview_end", reason="questionnaire", turns=state["turns"])
+            ctx.events.emit("interview_end", reason=ctx.interviewer, turns=state["turns"])
             return {"question": None, "interview_done": True}
         ctx.events.emit("question", turn=state["turns"] + 1, area=None)
         return {
