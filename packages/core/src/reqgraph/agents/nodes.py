@@ -170,10 +170,19 @@ async def interviewer(state: RunState, runtime: Runtime[RunContext]) -> dict[str
     ctx = start(runtime, "interviewer")
     if state["stop"] is not None:
         return {}
+    if ctx.interviewer == "script":  # a replay (T-806): the kept questions in order, no model
+        if state["turns"] >= len(ctx.script):
+            ctx.events.emit("interview_end", reason="script", turns=state["turns"])
+            return {"question": None, "interview_done": True}
+        ctx.events.emit("question", turn=state["turns"] + 1, area=None)
+        return {
+            "question": ctx.script[state["turns"]],
+            "asked_areas": [*state["asked_areas"], None],
+        }
     if in_questionnaire(state, ctx):  # B3 and the hybrid's start: a fixed question, no model
         questions = questionnaire()
         if state["turns"] >= len(questions):
-            ctx.events.emit("interview_end", reason="questionnaire", turns=state["turns"])
+            ctx.events.emit("interview_end", reason=ctx.interviewer, turns=state["turns"])
             return {"question": None, "interview_done": True}
         # B3 keeps no areas (as in S6); the hybrid tells the tracker what has been asked
         area = QUESTIONNAIRE_AREAS[state["turns"]] if ctx.interviewer == "hybrid" else None
