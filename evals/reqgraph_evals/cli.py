@@ -364,7 +364,7 @@ def matrix_cmd(
         str,
         typer.Option(
             help="M2 (с покрытием), M1 (без), B1 one-shot, B2 без проверок, B3 анкета, "
-            "A1-A3 абляции M2 (T-405)"
+            "A1-A3 абляции M2 (T-405), HY гибрид: анкета, потом трекер (T-802)"
         ),
     ] = "M2",
     repeat: Annotated[int, typer.Option(min=1, help="повторов")] = 1,
@@ -465,6 +465,11 @@ def matrix_cmd(
     unknown = [m for m in methods.split(",") if m.strip() and m.strip() not in harness.METHODS]
     if unknown:
         typer.echo(f"--methods: нет методов {', '.join(unknown)}", err=True)
+        raise typer.Exit(2)
+    if "HY" in [m.strip() for m in methods.split(",")] and any(
+        not s.startswith("dev-") for s in names
+    ):
+        typer.echo("HY (T-802) — только на dev-сценариях: test закрыты после S6", err=True)
         raise typer.Exit(2)
 
     levels = _it_levels(it_level)

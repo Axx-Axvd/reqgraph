@@ -43,7 +43,7 @@ from reqgraph_evals.metrics.recall import (
 )
 from reqgraph_evals.scenario import SCENARIOS, load_scenario
 
-Method = Literal["M2", "M1", "B1", "B2", "B3", "A1", "A2", "A3"]
+Method = Literal["M2", "M1", "B1", "B2", "B3", "A1", "A2", "A3", "HY"]
 TRC = ("TRC-001", "TRC-002", "TRC-003", "TRC-004", "TRC-005", "TRC-006")
 
 
@@ -52,7 +52,7 @@ class MethodOptions:
     """How a method of 09_eval differs from the others (T-405); the scenario, the character, the
     seed of the simulator, the model ladder and the budget are the same for all."""
 
-    interviewer: Literal["coverage", "free", "questionnaire"]
+    interviewer: Literal["coverage", "free", "questionnaire", "hybrid"]
     self_checks: bool = True  # False: agents apply their first answer (B2)
     max_iter: int | None = None  # None: the project's repair rounds; 0 — no repair
     reviewer: Literal["llm", "template"] = "llm"
@@ -69,6 +69,7 @@ METHODS: dict[str, MethodOptions] = {
     "A1": MethodOptions("coverage", max_iter=0),
     "A2": MethodOptions("coverage", disabled=TRC),
     "A3": MethodOptions("coverage", reviewer="template"),
+    "HY": MethodOptions("hybrid"),  # T-802: the questionnaire of B3 first, then the tracker of M2
 }
 INTERVIEWER = {name: m.interviewer for name, m in METHODS.items()}
 
