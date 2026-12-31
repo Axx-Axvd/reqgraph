@@ -10,7 +10,7 @@ evals/validity/refine-protocol.md, committed before the run; the rule is counted
 Test scenarios are refused: this experiment is outside S6.
 
     uv run python -m reqgraph_evals.refine run --source hy=<папка M2> ... --out <папка> \\
-      --profile polza --max-usd 2.5
+      --profile polza --max-usd 2.6
     uv run python -m reqgraph_evals.refine report --results <results.csv> --name <имя>
 """
 
@@ -53,7 +53,7 @@ VAGUE_PAIRS = 9  # 3 kept runs × 3 dev scenarios, the vague client
 GUARD_PAIRS = 6  # 3 dev scenarios × cooperative and contradictory, one kept run
 GUARD_RECALL = -0.05  # R1 − R0 of recall on the guard cases, not below
 GUARD_AMBIGUITY = 0.05  # R1 − R0 of ambiguity on all cases, not above
-MAX_USD = 3.0  # a run over this needs a new protocol, not a flag
+MAX_USD = 2.7  # ≈ 400 ₽ by the key (protocol, section 7); over this — a new protocol
 
 _CASE = re.compile(r"^(dev-\d+)-(cooperative|vague|contradictory)-r(\d+)$")
 _LABEL = re.compile(r"^[a-z0-9]+$")
@@ -276,7 +276,7 @@ def by_arm(rows: Sequence[Mapping[str, Any]]) -> dict[str, dict[Key, Mapping[str
     found: dict[str, dict[Key, Mapping[str, Any]]] = {arm: {} for arm in ARMS}
     for row in rows:
         if str(row.get("error") or "").startswith(LIMIT_SPENT):
-            continue  # not started for the run's $ limit: not a pair (protocol, section 4)
+            continue  # not started for the run's $ limit: not a pair (protocol, section 5)
         arm, _, label = str(row["method"]).partition("-")
         if arm in found:
             key = (label, str(row["scenario"]), str(row["character"]), str(row["repeat"]))
@@ -325,7 +325,7 @@ def failed(arm: Mapping[Key, Mapping[str, Any]]) -> list[str]:
 
 
 def decide(rows: Sequence[Mapping[str, Any]]) -> tuple[str, str]:
-    """The outcome of the rule (section 4 of the protocol) and why."""
+    """The outcome of the rule (section 5 of the protocol) and why."""
     arms = by_arm(rows)
     vague = diff(arms, PRIMARY, VAGUE)
     guard = diff(arms, PRIMARY, GUARD)
@@ -351,11 +351,14 @@ def decide(rows: Sequence[Mapping[str, Any]]) -> tuple[str, str]:
     if guard.mean < GUARD_RECALL:
         return (
             "не принимается",
-            f"у прочих характеров recall упал на {pp(-guard.mean)} п. п. (можно 5)",
+            f"у прочих характеров recall упал на {pp(-guard.mean)[1:]} п. п. (можно 5)",
         )
     ambiguity = diff(arms, "ambiguity", ALL)
     if ambiguity.mean > GUARD_AMBIGUITY:
-        return "не принимается", f"неоднозначность выросла на {pp(ambiguity.mean)} п. п. (можно 5)"
+        return (
+            "не принимается",
+            f"неоднозначность выросла на {pp(ambiguity.mean)[1:]} п. п. (можно 5)",
+        )
     return (
         "лучше",
         "у расплывчатого среднее больше шума и больше нуля в каждом сценарии, охрана выполнена",
@@ -428,10 +431,14 @@ def read_results(path: Path) -> list[dict[str, str]]:
 
 
 def _source_arg(text: str) -> tuple[str, Path, list[str]]:
-    """label=folder[:characters] — characters comma-separated, all three by default."""
+    """label=folder[:characters] — characters comma-separated, all three by default; a folder
+    with a drive letter (C:\\…) keeps its colon."""
     label, _, rest = text.partition("=")
-    folder, _, chars = rest.partition(":")
-    return label, Path(folder), chars.split(",") if chars else list(interview.CHARACTERS)
+    folder, sep, chars = rest.rpartition(":")
+    names = chars.split(",")
+    if not sep or not all(c in interview.CHARACTERS for c in names):
+        return label, Path(rest), list(interview.CHARACTERS)
+    return label, Path(folder), names
 
 
 def main(argv: Sequence[str] | None = None) -> int:

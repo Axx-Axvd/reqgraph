@@ -155,3 +155,24 @@ def test_a_finished_row_without_the_metric_is_broken_data() -> None:
 def test_the_summary_names_the_outcome() -> None:
     text = refine.summary_markdown("t", rows([(0.4, 0.5), (0.4, 0.52), (0.4, 0.48)] * 3))
     assert "**Итог: лучше**" in text and "расплывчатый" in text
+
+
+def test_one_failed_replay_still_gives_a_conclusion() -> None:
+    data = rows([(0.4, 0.5), (0.4, 0.52), (0.4, 0.48)] * 3)
+    data[1]["error"] = "UnexpectedModelBehavior: x"  # one R1 replay: recall 0, still a pair
+    assert refine.decide(data)[0] != "нет вывода"
+
+
+def test_the_guard_edges() -> None:
+    up = [(0.4, 0.5), (0.4, 0.52), (0.4, 0.48)] * 3
+    assert refine.decide(rows(up, [(0.8, 0.76)] * 6))[0] == "лучше"  # −4 п. п.: within
+    assert refine.decide(rows(up, ambiguity=0.04))[0] == "лучше"
+
+
+def test_a_source_keeps_a_drive_letter_and_reads_characters() -> None:
+    assert refine._source_arg("hy=C:\\runs\\M2") == (
+        "hy",
+        Path("C:\\runs\\M2"),
+        ["cooperative", "vague", "contradictory"],
+    )
+    assert refine._source_arg("ta=/r/M2:vague")[2] == ["vague"]

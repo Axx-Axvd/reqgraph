@@ -6,7 +6,7 @@ The loss splits into three parts: never told (no question reached it), told only
 (the details were never asked for), told in full but not written in full (the Analyst). No LLM, no
 network: it reads what earlier runs kept.
 
-    uv run python -m reqgraph_evals.vague --run <dialogs folder>=<pairs.csv> ... --out <report.md>
+    uv run python -m reqgraph_evals.vague --run <label>=<dialogs>=<pairs.csv> ... --out <report>
 """
 
 import argparse
