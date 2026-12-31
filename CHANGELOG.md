@@ -8,6 +8,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- agents, evals: the interviewer mode `hybrid` (method HY) — the 12 fixed questions of B3 with their areas, then the coverage tracker of M2; `python -m reqgraph_evals.hybrid` computes the decision rule of HY against M2 on dev (T-802)
 - evals: `python -m reqgraph_evals.semcheck` — R4 outside S6: defects of four types injected into kept dev projects and a garage61 copy by templates with a key, a checker of meaning (self-check against another model family with a code filter), matching by place and type and the decision rule computed by code (T-804)
 - evals: `python -m reqgraph_evals.parse` — R1–R3 outside S6: one request with a strong prompt, the same plus checks and one repair, and a stronger model against the kept conveyor on saved dev transcripts, with the decision rule computed by code; `structured()` takes a per-request `timeout_s`
 - evals: the S6 report names the runs stopped by the run budget, by method (T-605)

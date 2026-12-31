@@ -47,7 +47,8 @@ def anyio_backend() -> str:
 
 def test_every_method_differs_only_in_its_switches() -> None:
     m = harness.METHODS
-    assert set(m) == {"M2", "M1", "B1", "B2", "B3", "A1", "A2", "A3"}
+    assert set(m) == {"M2", "M1", "B1", "B2", "B3", "A1", "A2", "A3", "HY"}
+    assert m["HY"] == harness.MethodOptions("hybrid")  # T-802: only the interviewer differs
     assert m["B2"].self_checks is False and m["B2"].max_iter == 0 and m["B2"].interviewer == "free"
     assert m["B3"].interviewer == "questionnaire" and m["B1"].one_shot
     assert m["A1"].max_iter == 0 and m["A3"].reviewer == "template"
@@ -89,6 +90,31 @@ async def test_the_matrix_runs_every_method_with_the_same_inputs(tmp_path: Path)
     assert dialogs == [
         f"{m}/dev-01-cooperative-r1.md" for m in ("B2", "B3", "M1")
     ]  # one per method
+
+
+async def test_the_hybrid_runs_the_questionnaire_then_the_tracker(tmp_path: Path) -> None:
+    """T-802: HY asks the fixed questions, then the M2 interviewer up to the turn limit; its
+    dialog names the area of every question, so questions.py reads it as M2."""
+    from reqgraph_evals.questions import questions as dialog_questions
+
+    limit = len(questionnaire()) + 2
+    task = harness.run_task(
+        max_turns=limit,
+        runs=tmp_path / "runs",
+        dialogs=tmp_path / "dialogs",
+        models=agents(),
+        sim_model=simulator(["H-013"]),
+    )
+    cases = [harness.RunInputs("dev-01", "cooperative", "HY")]
+    (row,), _ = await harness.evaluate(
+        cases, task, judge_model=judge_first(), embedder=TestEmbeddingModel()
+    )
+    assert row.error == "" and row.turns == limit and row.method == "HY"
+    assert "interviewer/questionnaire=" in row.prompt_hashes
+    assert "interviewer/ask=" in row.prompt_hashes
+    dialog = (tmp_path / "dialogs" / "HY" / "dev-01-cooperative-r1.md").read_text(encoding="utf-8")
+    areas = [q.area for q in dialog_questions(dialog, "HY")]
+    assert areas[:3] == ["goals", "stakeholders", "scenarios"] and len(areas) == limit
 
 
 async def test_b1_without_its_m1_run_is_a_row_with_the_error(tmp_path: Path) -> None:

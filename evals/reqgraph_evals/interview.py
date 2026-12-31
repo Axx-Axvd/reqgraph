@@ -44,7 +44,7 @@ class Row:
     character: str
     repeat: int
     interviewer: str = "coverage"
-    method: str = ""  # T-405: M2, M1, B1, B2, B3, A1-A3; empty for runs before it
+    method: str = ""  # T-405: M2, M1, B1, B2, B3, A1-A3, HY (T-802); empty for runs before it
     it_level: str = "3"  # T-316: the client's IT level, 0-3 or «persona»; 3 for runs before it
     models: str = ""  # role=provider/model of every role that answered, the simulator included
     upstreams: str = ""  # role=upstream×calls behind Polza.ai or OpenRouter (Qwen's price varies)
@@ -115,7 +115,7 @@ async def run_interview(
     repeat: int,
     *,
     profile: str = "free",
-    interviewer: Literal["coverage", "free", "questionnaire"] = "coverage",
+    interviewer: Literal["coverage", "free", "questionnaire", "hybrid"] = "coverage",
     max_turns: int | None = None,
     max_iter: int | None = None,
     method: str = "",
@@ -260,7 +260,7 @@ def _fill(
     )
     hashes = {c["prompt"]: c["prompt_hash"] for c in calls if "prompt" in c}
     hashes |= sim.prompts  # the simulator's templates (audit P1-4)
-    if row.interviewer == "questionnaire":  # B3: the fixed questions are a prompt file too
+    if row.interviewer in ("questionnaire", "hybrid"):  # the fixed questions are a prompt too
         questions = load_prompt("interviewer/questionnaire")
         hashes[questions.name] = questions.hash
     row.prompt_hashes = "; ".join(f"{k}={v}" for k, v in sorted(hashes.items()))
